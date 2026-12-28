@@ -7,6 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "build": "tsc -b",
+    "start": "node apps/server/dist/main.js",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b"
