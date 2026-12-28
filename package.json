@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "start": "node apps/server/dist/main.js",
+    "start": "node --env-file-if-exists=.env apps/server/dist/main.js",
+    "konto": "node --env-file-if-exists=.env apps/server/dist/konto-cli.js",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b"

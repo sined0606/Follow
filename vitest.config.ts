@@ -9,7 +9,7 @@ export default defineConfig({
       { find: /^@follow\/core$/, replacement: quelle('packages/core/src/index.ts') },
       { find: /^@follow\/core\/testing$/, replacement: quelle('packages/core/src/testing/index.ts') },
       { find: /^@follow\/core\/vertrag$/, replacement: quelle('packages/core/test/speicherVertrag.ts') },
-      { find: /^@follow\/(sqlite|files|manual)$/, replacement: quelle('packages/adapters/') + '$1/src/index.ts' },
+      { find: /^@follow\/(sqlite|files|manual|auth)$/, replacement: quelle('packages/adapters/') + '$1/src/index.ts' },
     ],
   },
   test: { include: ['packages/**/test/**/*.test.ts', 'apps/**/test/**/*.test.ts', 'tests/**/*.test.ts'] },

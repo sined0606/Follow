@@ -31,6 +31,12 @@
     },
     {
       "path": "../../packages/core/tsconfig.test.json"
+    },
+    {
+      "path": "../../packages/adapters/auth"
+    },
+    {
+      "path": "../../packages/adapters/auth/tsconfig.test.json"
     }
   ]
 }

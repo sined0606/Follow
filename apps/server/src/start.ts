@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { oeffneLogin } from '@follow/auth';
 import { erstelleFollow, zeitpunkt } from '@follow/core';
 import { dateienAufFestplatte } from '@follow/files';
 import { oeffneSqlite } from '@follow/sqlite';
 import type { Konfiguration } from './konfiguration.ts';
-import { baueServer } from './server.ts';
+import { baueServer, type Protokoll } from './server.ts';
 
 export interface LaufenderServer {
   readonly adresse: string;
@@ -14,11 +15,13 @@ export interface LaufenderServer {
 
 /** Verbindet Kern, Adapter und API. */
 export async function starte(
-  { datenordner, port, testnutzer }: Konfiguration,
-  protokoll = false,
+  konfiguration: Konfiguration,
+  protokoll: Protokoll = false,
 ): Promise<LaufenderServer> {
+  const { datenordner, port, vertrauteProxys } = konfiguration;
   await mkdir(datenordner, { recursive: true });
   const datenbank = await oeffneSqlite(path.join(datenordner, 'follow.db'));
+  const login = await oeffneLogin(konfiguration.login);
   const uhr = { jetzt: () => zeitpunkt(new Date().toISOString()) };
   const follow = erstelleFollow({
     speicher: datenbank.speicher,
@@ -29,15 +32,18 @@ export async function starte(
   const server = baueServer({
     follow,
     uhr,
-    nutzerErmitteln: () => Promise.resolve(testnutzer),
+    login,
+    adresse: konfiguration.login.adresse,
+    vertrauteProxys,
     protokoll,
   });
   const stoppe = async () => {
     await server.close();
+    await login.schliesse();
     await datenbank.schliesse();
   };
   try {
-    // Bis zum Login in Phase 2b absichtlich nur vom eigenen Rechner erreichbar.
+    // Nur vom eigenen Rechner erreichbar. HTTPS nach außen übernimmt der Reverse Proxy.
     return { adresse: await server.listen({ host: '127.0.0.1', port }), stoppe };
   } catch (fehler) {
     await stoppe();

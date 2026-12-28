@@ -1,3 +1,4 @@
+import type { Login } from '@follow/auth';
 import type { Follow, Uhr } from '@follow/core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { behandleFehler } from './fehler.ts';
@@ -5,15 +6,17 @@ import { ausleihenRouten } from './routen/ausleihen.ts';
 import { ausloeserRouten } from './routen/ausloeser.ts';
 import { dokumenteRouten } from './routen/dokumente.ts';
 import { gegenstaendeRouten } from './routen/gegenstaende.ts';
+import { anmeldeRouten, einrichtungsRouten, kontoRouten } from './routen/login.ts';
 import { nutzungenRouten } from './routen/nutzungen.ts';
 import { verlaufRouten } from './routen/verlauf.ts';
+import { verlangeEigeneHerkunft, verlangeSitzung } from './zugang.ts';
 
-/** Liefert die userId der angemeldeten Person, sonst null. */
-export type NutzerErmitteln = (anfrage: FastifyRequest) => Promise<string | null>;
+/** true schreibt auf die Standardausgabe. */
+export type Protokoll = boolean | { readonly stream: NodeJS.WritableStream };
 
 declare module 'fastify' {
   interface FastifyRequest {
-    /** Nur unter /api gesetzt, nie aus Body, Query oder Pfad. */
+    /** Nur mit Sitzung gesetzt, nie aus Body, Query oder Pfad. */
     userId: string;
   }
 }
@@ -27,13 +30,23 @@ const unbekannt = (_: FastifyRequest, antwort: FastifyReply) =>
 export function baueServer(o: {
   follow: Follow;
   uhr: Uhr;
-  nutzerErmitteln: NutzerErmitteln;
-  protokoll?: boolean;
+  login: Login;
+  /** Öffentliche Adresse, z. B. https://follow.example */
+  adresse: string;
+  vertrauteProxys?: string[];
+  protokoll?: Protokoll;
 }): FastifyInstance {
-  const { follow, uhr, nutzerErmitteln } = o;
+  const { follow, uhr, login, adresse } = o;
   const server = Fastify({
+    trustProxy: o.vertrauteProxys?.length ? o.vertrauteProxys : false,
     logger: o.protokoll
-      ? { redact: ['req.headers.authorization', 'req.headers.cookie'] }
+      ? {
+          ...(o.protokoll === true ? {} : o.protokoll),
+          serializers: {
+            // Ohne Köpfe und ohne Abfrageteil: Dort stehen Cookies und Dateinamen.
+            req: ({ method, url, ip }: FastifyRequest) => ({ method, pfad: url.split('?', 1)[0], ip }),
+          },
+        }
       : false,
     // Kaputte URLs laufen an allen Hooks vorbei.
     frameworkErrors: (_fehler, _anfrage, antwort) => {
@@ -41,6 +54,7 @@ export function baueServer(o: {
     },
   });
 
+  server.decorateRequest('userId', '');
   server.addHook('onRequest', (_, antwort, weiter) => {
     void setzeKoepfe(antwort);
     weiter();
@@ -58,12 +72,27 @@ export function baueServer(o: {
 
   server.register(
     (api, _, fertig) => {
-      api.decorateRequest('userId', '');
-      api.addHook('onRequest', async (anfrage, antwort) => {
-        const userId = await nutzerErmitteln(anfrage);
-        if (!userId) return antwort.code(401).send({ fehler: 'Nicht angemeldet' });
-        anfrage.userId = userId;
-      });
+      verlangeEigeneHerkunft(api, adresse);
+      anmeldeRouten(api, login);
+      fertig();
+    },
+    { prefix: '/api' },
+  );
+
+  server.register(
+    (api, _, fertig) => {
+      verlangeSitzung(api, login, { mitZweitemFaktor: false });
+      verlangeEigeneHerkunft(api, adresse);
+      einrichtungsRouten(api, login);
+      fertig();
+    },
+    { prefix: '/api' },
+  );
+
+  server.register(
+    (api, _, fertig) => {
+      verlangeSitzung(api, login, { mitZweitemFaktor: true });
+      verlangeEigeneHerkunft(api, adresse);
       // Eigener Handler, damit der Hook auch für unbekannte Pfade gilt.
       api.setNotFoundHandler(unbekannt);
 
@@ -73,6 +102,7 @@ export function baueServer(o: {
       ausleihenRouten(api, follow);
       dokumenteRouten(api, follow);
       ausloeserRouten(api, follow, uhr);
+      kontoRouten(api, login);
       fertig();
     },
     { prefix: '/api' },

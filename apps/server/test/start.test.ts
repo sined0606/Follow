@@ -1,65 +1,272 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { liesKonfiguration } from '../src/konfiguration.ts';
-import { starte } from '../src/start.ts';
+import { Writable } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { cookieGlas, totpCode } from '../../../packages/adapters/auth/test/totp.ts';
+import { fuehreKontobefehlAus } from '../src/konto.ts';
+import { liesKonfiguration, type Konfiguration } from '../src/konfiguration.ts';
+import { starte, type LaufenderServer } from '../src/start.ts';
+
+const EMAIL = 'anna@example.org';
+const PASSWORT = 'ein langes Passwort';
+const URSPRUNG = 'https://follow.example';
 
 let ordner = '';
+let konfiguration: Konfiguration;
+let server: LaufenderServer;
+let protokoll = '';
+
+const strom = () =>
+  new Writable({
+    write(stueck: Buffer, _, fertig) {
+      protokoll += stueck.toString();
+      fertig();
+    },
+  });
+
+async function konto(befehl: string, email = EMAIL, passwort = PASSWORT): Promise<string> {
+  const meldungen: string[] = [];
+  await fuehreKontobefehlAus([befehl, email], konfiguration.login, {
+    fragePasswort: () => Promise.resolve(passwort),
+    melde: (text) => meldungen.push(text),
+  });
+  return meldungen.join('\n');
+}
+
 beforeEach(async () => {
+  protokoll = '';
   ordner = await mkdtemp(path.join(tmpdir(), 'follow-server-'));
+  konfiguration = liesKonfiguration({
+    FOLLOW_DATEN: path.join(ordner, 'daten'),
+    FOLLOW_PORT: '0',
+    FOLLOW_URL: URSPRUNG,
+    FOLLOW_GEHEIMNIS: 'g'.repeat(40),
+  });
+  await konto('anlegen');
+  server = await starte(konfiguration, { stream: strom() });
 });
-afterEach(() => rm(ordner, { recursive: true }));
+afterEach(async () => {
+  await server.stoppe();
+  await rm(ordner, { recursive: true });
+});
 
-test('Daten und Dokumente überleben einen Neustart', async () => {
-  const konfiguration = { datenordner: path.join(ordner, 'daten'), port: 0, testnutzer: 'anna' };
-  const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
-
-  const erster = await starte(konfiguration);
-  expect(new URL(erster.adresse).hostname).toBe('127.0.0.1');
-  const sende = async (pfad: string, body?: unknown) => {
-    const antwort = await fetch(`${erster.adresse}/api${pfad}`, {
-      method: 'POST',
-      ...(body === undefined
-        ? {}
-        : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+/** Kleiner Browser: merkt sich Cookies und sendet die Herkunft mit. */
+function browser(herkunft: string | null = URSPRUNG) {
+  const glas = cookieGlas();
+  const antworten: string[] = [];
+  const rufe = async (methode: string, pfad: string, body?: unknown, extra: Record<string, string> = {}) => {
+    const roh = typeof body === 'string';
+    const antwort = await fetch(`${server.adresse}/api${pfad}`, {
+      method: methode,
+      headers: {
+        cookie: glas.kopf(),
+        ...(herkunft === null ? {} : { origin: herkunft }),
+        ...(body === undefined ? {} : { 'content-type': roh ? 'application/octet-stream' : 'application/json' }),
+        ...extra,
+      },
+      ...(body === undefined ? {} : { body: roh ? body : JSON.stringify(body) }),
     });
-    expect(antwort.status).toBe(201);
-    return (await antwort.json()) as { id: string };
+    glas.nimm(antwort.headers.getSetCookie());
+    const text = await antwort.text();
+    antworten.push(text);
+    return { status: antwort.status, text, json: (): unknown => JSON.parse(text) };
   };
-  const schuhe = await sende('/gegenstaende', {
-    name: 'Wanderschuhe', kategorie: 'Wandern', kaufpreisCent: 200_00, kaufdatum: heute,
-    restwertCent: null, status: 'aktiv', enddatum: null, verkaufspreisCent: null, notiz: '',
-  });
-  await sende(`/gegenstaende/${schuhe.id}/heute-benutzt`);
-  const upload = await fetch(`${erster.adresse}/api/gegenstaende/${schuhe.id}/dokumente?dateiname=R.pdf`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream' },
-    body: '%PDF-1.7 Rechnung',
-  });
-  const dokument = (await upload.json()) as { id: string };
-  await erster.stoppe();
+  return { rufe, antworten, glas };
+}
 
-  const zweiter = await starte(konfiguration);
-  const details = await fetch(`${zweiter.adresse}/api/gegenstaende/${schuhe.id}`);
-  expect(await details.json()).toMatchObject({
+async function angemeldet() {
+  const b = browser();
+  expect((await b.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT })).json()).toEqual({
+    naechsterSchritt: 'einrichten',
+  });
+  const einrichtung = await b.rufe('POST', '/zweiter-faktor', { passwort: PASSWORT });
+  const daten = einrichtung.json() as { totpAdresse: string; backupCodes: string[] };
+  const code = { art: 'totp', code: totpCode(daten.totpAdresse) };
+  expect((await b.rufe('POST', '/anmeldung/code', code)).status).toBe(204);
+  return { ...b, ...daten };
+}
+
+describe('Login über HTTP', () => {
+  test('ohne zweiten Faktor ist nur die Einrichtung erreichbar', async () => {
+    const b = browser();
+    await b.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
+    for (const [methode, pfad] of [
+      ['GET', '/gegenstaende'],
+      ['GET', '/geraete'],
+      ['POST', '/backup-codes'],
+      ['GET', '/unbekannt'],
+    ] as const) {
+      const antwort = await b.rufe(methode, pfad);
+      expect([pfad, antwort.status]).toEqual([pfad, 403]);
+      expect(antwort.json()).toEqual({ fehler: 'Zweiter Faktor fehlt' });
+    }
+    expect((await b.rufe('GET', '/anmeldung')).json()).toEqual({
+      angemeldet: true, eingerichtet: false, email: EMAIL, sso: null,
+    });
+  });
+
+  test('Passwort ohne Code öffnet nichts, Backup-Code geht einmal', async () => {
+    const { backupCodes } = await angemeldet();
+    const b = browser();
+    const antwort = await b.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
+    expect(antwort.json()).toEqual({ naechsterSchritt: 'code' });
+    expect((await b.rufe('GET', '/gegenstaende')).status).toBe(401);
+    const code = { art: 'backup', code: backupCodes[0] };
+    expect((await b.rufe('POST', '/anmeldung/code', code)).status).toBe(204);
+    expect((await b.rufe('GET', '/gegenstaende')).status).toBe(200);
+    const c = browser();
+    await c.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
+    expect((await c.rufe('POST', '/anmeldung/code', code)).status).toBe(401);
+  });
+
+  test('keine Antwort enthält das Sitzungs-Token oder die userId', async () => {
+    const { rufe, antworten, glas } = await angemeldet();
+    await rufe('GET', '/anmeldung');
+    await rufe('GET', '/geraete');
+    const token = /session_token=([^;.]+)/.exec(glas.kopf())?.[1] ?? '';
+    expect(token.length).toBeGreaterThan(20);
+    expect(antworten.join()).not.toContain(decodeURIComponent(token));
+    expect(antworten.join()).not.toMatch(/token|userId/i);
+  });
+
+  test('Geräte anzeigen, einzeln abmelden, selbst abmelden', async () => {
+    const { rufe, totpAdresse } = await angemeldet();
+    const laptop = browser();
+    await laptop.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
+    await laptop.rufe('POST', '/anmeldung/code', { art: 'totp', code: totpCode(totpAdresse) });
+    const liste = (await rufe('GET', '/geraete')).json() as { id: string; aktuell: boolean }[];
+    expect(liste).toHaveLength(2);
+    const anderes = liste.find((g) => !g.aktuell)?.id ?? '';
+    expect((await rufe('DELETE', `/geraete/${anderes}`)).status).toBe(204);
+    expect((await rufe('DELETE', `/geraete/${anderes}`)).status).toBe(404);
+    expect((await laptop.rufe('GET', '/gegenstaende')).status).toBe(401);
+    expect((await rufe('POST', '/abmeldung')).status).toBe(204);
+    expect((await rufe('GET', '/gegenstaende')).status).toBe(401);
+  });
+
+  test('Anfragen fremder Webseiten werden abgelehnt', async () => {
+    const { glas, rufe } = await angemeldet();
+    for (const herkunft of ['https://boese.example', 'null', null]) {
+      const fremd = browser(herkunft);
+      const cookie = { cookie: glas.kopf() };
+      expect((await fremd.rufe('POST', '/ausloeser', { name: 'x' }, cookie)).status).toBe(403);
+      expect((await fremd.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT })).status).toBe(403);
+      expect((await fremd.rufe('GET', '/ausloeser', undefined, cookie)).status).toBe(200);
+    }
+    expect((await rufe('GET', '/ausloeser')).json()).toEqual([]);
+  });
+
+  test('Fehlversuche stehen im Protokoll, Passwörter, Codes und Dateinamen nicht', async () => {
+    const { rufe } = await angemeldet();
+    await rufe('POST', '/gegenstaende/x/dokumente?dateiname=Befund.pdf', '%PDF-1.7');
+    const b = browser();
+    const falsch = { email: EMAIL, passwort: 'streng geheimes Passwort' };
+    expect((await b.rufe('POST', '/anmeldung', falsch)).json()).toEqual({
+      fehler: 'E-Mail oder Passwort falsch',
+    });
+    expect((await b.rufe('POST', '/anmeldung/code', { art: 'totp', code: '987654' })).status).toBe(401);
+    expect(protokoll).toContain('Anmeldung abgelehnt');
+    expect(protokoll).toContain(EMAIL);
+    expect(protokoll).toContain('/dokumente');
+    for (const geheim of [PASSWORT, falsch.passwort, '987654', 'Befund', 'session_token']) {
+      expect(protokoll).not.toContain(geheim);
+    }
+  });
+
+  test('nach fünf Versuchen gebremst, gefälschter IP-Kopf hilft nicht', async () => {
+    const b = browser();
+    const stati: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const kopf = { 'x-forwarded-for': `1.2.3.${String(i)}`, 'x-follow-ip': `1.2.3.${String(i)}` };
+      stati.push((await b.rufe('POST', '/anmeldung', { email: EMAIL, passwort: 'falsch falsch' }, kopf)).status);
+    }
+    expect(stati).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+});
+
+test('Daten, Dokumente und Sitzung überleben einen Neustart', async () => {
+  const { rufe } = await angemeldet();
+  const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const { id } = (
+    await rufe('POST', '/gegenstaende', {
+      name: 'Wanderschuhe', kategorie: 'Wandern', kaufpreisCent: 200_00, kaufdatum: heute,
+      restwertCent: null, status: 'aktiv', enddatum: null, verkaufspreisCent: null, notiz: '',
+    })
+  ).json() as { id: string };
+  expect((await rufe('POST', `/gegenstaende/${id}/heute-benutzt`)).status).toBe(201);
+  const inhalt = '%PDF-1.7 Rechnung';
+  const dokument = (await rufe('POST', `/gegenstaende/${id}/dokumente?dateiname=R.pdf`, inhalt)).json() as { id: string };
+
+  await server.stoppe();
+  expect((await readdir(konfiguration.datenordner)).sort()).toEqual(['dokumente', 'follow.db', 'login.db']);
+  server = await starte(konfiguration);
+
+  expect((await rufe('GET', `/gegenstaende/${id}`)).json()).toMatchObject({
     gegenstand: { name: 'Wanderschuhe' },
     kennzahlen: { besitztage: 1, nutzungstage: 1 },
   });
-  const datei = await fetch(`${zweiter.adresse}/api/dokumente/${dokument.id}`);
-  expect(await datei.text()).toBe('%PDF-1.7 Rechnung');
-  await zweiter.stoppe();
-  expect((await readdir(konfiguration.datenordner)).sort()).toEqual(['dokumente', 'follow.db']);
+  expect((await rufe('GET', `/dokumente/${dokument.id}`)).text).toBe(inhalt);
 });
 
-test('Konfiguration hat sichere Vorgaben und prüft den Port', () => {
-  expect(liesKonfiguration({})).toEqual({ datenordner: 'data', port: 3000, testnutzer: 'test' });
-  expect(liesKonfiguration({ FOLLOW_DATEN: '/srv/f', FOLLOW_PORT: '8080', FOLLOW_TESTNUTZER: 'bert' })).toEqual({
-    datenordner: '/srv/f', port: 8080, testnutzer: 'bert',
+describe('Konto-Befehle', () => {
+  test('Passwort setzen wirkt bei laufendem Server und meldet überall ab', async () => {
+    const { rufe } = await angemeldet();
+    expect(await konto('passwort', EMAIL, 'ganz neues Passwort')).toContain('abgemeldet');
+    expect((await rufe('GET', '/gegenstaende')).status).toBe(401);
   });
-  expect(() => liesKonfiguration({ FOLLOW_PORT: 'abc' })).toThrow();
+
+  test('2FA zurücksetzen verlangt neues Einrichten', async () => {
+    await angemeldet();
+    await konto('2fa-zuruecksetzen');
+    const antwort = await browser().rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
+    expect(antwort.json()).toEqual({ naechsterSchritt: 'einrichten' });
+  });
+
+  test('unbekannter Befehl zeigt die Hilfe', async () => {
+    await expect(konto('quatsch')).rejects.toThrow('anlegen');
+  });
 });
 
-test('ohne echten Login startet der Server nicht produktiv', () => {
-  expect(() => liesKonfiguration({ NODE_ENV: 'production' })).toThrow('Login');
+describe('Konfiguration', () => {
+  const GEHEIMNIS = { FOLLOW_GEHEIMNIS: 'g'.repeat(32) };
+
+  test('Vorgaben: 30 Tage angemeldet, nur lokal', () => {
+    expect(liesKonfiguration(GEHEIMNIS)).toEqual({
+      datenordner: 'data',
+      port: 3000,
+      vertrauteProxys: [],
+      login: {
+        datei: path.join('data', 'login.db'),
+        adresse: 'http://localhost:3000',
+        geheimnis: 'g'.repeat(32),
+        sitzungTage: 30,
+      },
+    });
+  });
+
+  test('Tage und Proxy sind einstellbar', () => {
+    const k = liesKonfiguration({ ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '7', FOLLOW_PROXY: '10.0.0.2, 172.18.0.0/16' });
+    expect(k.login.sitzungTage).toBe(7);
+    expect(k.vertrauteProxys).toEqual(['10.0.0.2', '172.18.0.0/16']);
+  });
+
+  test.each([
+    ['fehlendes Geheimnis', {}, 'FOLLOW_GEHEIMNIS'],
+    ['kurzes Geheimnis', { FOLLOW_GEHEIMNIS: 'kurz' }, 'FOLLOW_GEHEIMNIS'],
+    ['0 Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '0' }, 'FOLLOW_SITZUNG_TAGE'],
+    ['halbe Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '1.5' }, 'FOLLOW_SITZUNG_TAGE'],
+    ['über 365 Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '366' }, 'FOLLOW_SITZUNG_TAGE'],
+    ['Port ist keine Zahl', { ...GEHEIMNIS, FOLLOW_PORT: 'abc' }, 'FOLLOW_PORT'],
+    ['http ohne localhost', { ...GEHEIMNIS, FOLLOW_URL: 'http://follow.example' }, 'https'],
+    ['Adresse mit Pfad', { ...GEHEIMNIS, FOLLOW_URL: 'https://x.example/follow' }, 'FOLLOW_URL'],
+  ])('lehnt ab: %s', (_name, env, meldung) => {
+    expect(() => liesKonfiguration(env)).toThrow(meldung);
+  });
+
+  test('Fehlermeldungen verraten das Geheimnis nicht', () => {
+    expect(() => liesKonfiguration({ FOLLOW_GEHEIMNIS: 'zu-kurz-geheim' })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining('zu-kurz-geheim') as string }) as Error,
+    );
+  });
 });

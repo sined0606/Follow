@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { HTTPMethods } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { PDF, SCHUHE, testServer } from './app.ts';
+import { ADRESSE, PDF, SCHUHE, testServer } from './app.ts';
 
 /** Ein Bestand von Anna mit je einer Sache von jeder Art. */
 async function bestand() {
@@ -31,7 +31,7 @@ async function bestand() {
 }
 
 describe('Anmeldung', () => {
-  it('verlangt sie bei jeder Route außer /gesund', async () => {
+  it('verlangt sie bei jeder Route außer /gesund und dem Anmelden selbst', async () => {
     const { server } = testServer();
     const routen: { method: HTTPMethods; url: string }[] = [];
     server.addHook('onRoute', (route) => {
@@ -42,7 +42,7 @@ describe('Anmeldung', () => {
     expect(routen.length).toBeGreaterThan(20);
     expect(routen.filter((r) => !r.url.startsWith('/api/')).map((r) => r.url)).toContain('/gesund');
     for (const { method, url } of routen) {
-      if (url === '/gesund') continue;
+      if (url === '/gesund' || url === '/api/anmeldung' || url === '/api/anmeldung/code') continue;
       expect(url).toMatch(/^\/api\//);
       const antwort = await server.inject({
         method: method as 'GET',
@@ -202,7 +202,7 @@ describe('Fehler', () => {
       server.inject({
         method: 'POST',
         url: '/api/ausloeser',
-        headers: { 'x-nutzer': 'anna', 'content-type': typ },
+        headers: { cookie: 'anna', origin: ADRESSE, 'content-type': typ },
         payload,
       });
 

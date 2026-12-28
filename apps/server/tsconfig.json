@@ -22,6 +22,9 @@
     },
     {
       "path": "../../packages/adapters/manual"
+    },
+    {
+      "path": "../../packages/adapters/auth"
     }
   ]
 }

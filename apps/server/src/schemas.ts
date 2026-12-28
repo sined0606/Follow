@@ -46,3 +46,11 @@ export const dateiInhalt = z.instanceof(Buffer);
 export const ausloeserName = z.strictObject({ name: z.string() });
 export const zuordnung = z.strictObject({ gegenstandIds: z.array(z.string()) });
 export const klick = z.strictObject({ klickId: z.uuid() });
+
+const passwort = z.string().min(1).max(128);
+export const anmeldeDaten = z.strictObject({ email: z.email().max(254), passwort });
+export const codeDaten = z.strictObject({
+  art: z.enum(['totp', 'backup']),
+  code: z.string().min(1).max(32),
+});
+export const passwortDaten = z.strictObject({ passwort });

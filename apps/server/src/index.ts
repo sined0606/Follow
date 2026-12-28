@@ -1,1 +1,1 @@
-export { baueServer, type NutzerErmitteln } from './server.ts';
+export { baueServer } from './server.ts';

@@ -1,8 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { erstelleFollow, zeitpunkt } from '@follow/core';
 import { dateienImArbeitsspeicher, speicherImArbeitsspeicher } from '@follow/core/testing';
+import type { Login } from '@follow/auth';
 import type { InjectOptions, LightMyRequestResponse } from 'fastify';
 import { baueServer } from '../src/server.ts';
+
+export const ADRESSE = 'https://follow.example';
+
+const nichtImTest = () => Promise.reject(new Error('im Test nicht vorgesehen'));
+
+/** Angemeldet ist, wer im Cookie steht. „neu“ hat noch keinen zweiten Faktor. */
+export const TESTLOGIN: Login = {
+  sso: null,
+  verwaltung: {
+    kontoAnlegen: nichtImTest,
+    passwortSetzen: nichtImTest,
+    zweitenFaktorZuruecksetzen: nichtImTest,
+  },
+  sitzung: ({ cookie }) =>
+    Promise.resolve(
+      cookie === ''
+        ? null
+        : { id: 's', userId: cookie, email: `${cookie}@x.org`, eingerichtet: cookie !== 'neu', cookies: [] },
+    ),
+  anmelden: nichtImTest,
+  bestaetigen: nichtImTest,
+  einrichten: nichtImTest,
+  neueBackupCodes: nichtImTest,
+  abmelden: nichtImTest,
+  geraete: () => Promise.resolve([]),
+  geraetAbmelden: () => Promise.resolve(false),
+  schliesse: () => Promise.resolve(),
+};
 
 export const SCHUHE = {
   name: 'Wanderschuhe',
@@ -18,7 +47,7 @@ export const SCHUHE = {
 
 export const PDF = Buffer.from('%PDF-1.7 Rechnung');
 
-/** Server mit Arbeitsspeicher. Angemeldet ist, wer im Kopf „x-nutzer“ steht. */
+/** Server mit Arbeitsspeicher und Testlogin. */
 export function testServer(start = '2026-04-10T10:00:00Z') {
   let jetzt = zeitpunkt(start);
   const uhr = { jetzt: () => jetzt };
@@ -32,10 +61,8 @@ export function testServer(start = '2026-04-10T10:00:00Z') {
   const server = baueServer({
     follow,
     uhr,
-    nutzerErmitteln: (anfrage) => {
-      const nutzer = anfrage.headers['x-nutzer'];
-      return Promise.resolve(typeof nutzer === 'string' ? nutzer : null);
-    },
+    adresse: ADRESSE,
+    login: TESTLOGIN,
   });
 
   type Methode = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -52,7 +79,7 @@ export function testServer(start = '2026-04-10T10:00:00Z') {
       server.inject({
         method,
         url,
-        headers: { 'x-nutzer': nutzer },
+        headers: { cookie: nutzer, origin: ADRESSE },
         ...(body === undefined ? {} : { payload: body }),
         ...extra,
       });
@@ -68,7 +95,7 @@ export function testServer(start = '2026-04-10T10:00:00Z') {
     server.inject({
       method: 'POST',
       url: `/api/gegenstaende/${gegenstandId}/dokumente?dateiname=${encodeURIComponent(dateiname)}`,
-      headers: { 'x-nutzer': nutzer, 'content-type': 'application/octet-stream' },
+      headers: { cookie: nutzer, origin: ADRESSE, 'content-type': 'application/octet-stream' },
       payload: inhalt,
     });
 
