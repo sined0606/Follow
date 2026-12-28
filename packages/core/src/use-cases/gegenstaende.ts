@@ -1,5 +1,6 @@
 import { kennzahlen, type Kennzahlen } from '../costs/kennzahlen.ts';
 import type { Ausleihe } from '../domain/ausleihe.ts';
+import type { Dokument } from '../domain/dokument.ts';
 import { pruefeGegenstand, type Gegenstand, type GegenstandDaten } from '../domain/gegenstand.ts';
 import type { Nutzung } from '../domain/nutzung.ts';
 import type { Verlaufseintrag } from '../domain/verlauf.ts';
@@ -21,9 +22,10 @@ export interface GegenstandDetails extends GegenstandUebersicht {
   readonly nutzungen: Nutzung[];
   readonly verlauf: Verlaufseintrag[];
   readonly ausleihen: Ausleihe[];
+  readonly dokumente: Dokument[];
 }
 
-const neuesteZuerst = <T>(liste: T[], datum: (eintrag: T) => Kalendertag): T[] =>
+const neuesteZuerst = <T>(liste: T[], datum: (eintrag: T) => string): T[] =>
   liste.toSorted((a, b) => datum(b).localeCompare(datum(a)));
 
 async function ladeDetails(
@@ -42,10 +44,11 @@ async function ladeDetails(
     nutzungen: neuesteZuerst(nutzungen.filter((n) => !n.entfernt), (n) => n.datum),
     verlauf: neuesteZuerst(verlauf, (e) => e.datum),
     ausleihen: neuesteZuerst(ausleihen, (a) => a.von),
+    dokumente: neuesteZuerst(await r.dokumente.fuerGegenstand(userId, id), (d) => d.hochgeladenAm),
   };
 }
 
-export function gegenstaende({ speicher, uhr, ids }: Umgebung) {
+export function gegenstaende({ speicher, dateien, uhr, ids }: Umgebung) {
   return {
     anlegen(userId: string, daten: GegenstandDaten): Promise<Gegenstand> {
       return speicher.transaktion(async (r) => {
@@ -65,11 +68,14 @@ export function gegenstaende({ speicher, uhr, ids }: Umgebung) {
       });
     },
 
-    loeschen(userId: string, id: string): Promise<void> {
-      return speicher.transaktion(async (r) => {
+    async loeschen(userId: string, id: string): Promise<void> {
+      const dokumente = await speicher.transaktion(async (r) => {
         await gefunden(r.gegenstaende.finde(userId, id), 'Gegenstand');
+        const betroffen = await r.dokumente.fuerGegenstand(userId, id);
         await r.gegenstaende.loesche(userId, id);
+        return betroffen;
       });
+      for (const dokument of dokumente) await dateien.loesche(userId, dokument.id);
     },
 
     uebersicht(userId: string): Promise<GegenstandUebersicht[]> {

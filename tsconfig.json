@@ -1,8 +1,38 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/core" },
-    { "path": "packages/core/tsconfig.test.json" },
-    { "path": "tsconfig.werkzeuge.json" }
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/core/tsconfig.test.json"
+    },
+    {
+      "path": "packages/adapters/sqlite"
+    },
+    {
+      "path": "packages/adapters/sqlite/tsconfig.test.json"
+    },
+    {
+      "path": "packages/adapters/files"
+    },
+    {
+      "path": "packages/adapters/files/tsconfig.test.json"
+    },
+    {
+      "path": "packages/adapters/manual"
+    },
+    {
+      "path": "packages/adapters/manual/tsconfig.test.json"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "apps/server/tsconfig.test.json"
+    },
+    {
+      "path": "tsconfig.werkzeuge.json"
+    }
   ]
 }

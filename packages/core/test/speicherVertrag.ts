@@ -1,10 +1,9 @@
+import { zeitpunkt, type Speicher } from '@follow/core';
 import { describe, expect, test } from 'vitest';
-import type { Speicher } from '../src/ports/speicher.ts';
-import { zeitpunkt } from '../src/time/kalender.ts';
 import { eintrag, gegenstand, nutzung, tag } from './hilfen.ts';
 
 /** Gilt für jeden Speicher: In-Memory hier, SQLite ab Phase 2. */
-export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): void {
+export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Promise<Speicher>): void {
   const ausloesung = {
     id: 'a1',
     userId: 'anna',
@@ -26,7 +25,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
 
   describe(`Speicher-Vertrag: ${name}`, () => {
     test('speichert, ändert und löscht einen Gegenstand', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
         await r.gegenstaende.speichere('anna', gegenstand({ name: 'Neu' }));
@@ -36,8 +35,70 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
       });
     });
 
+    test('jede Ablage gibt Datensätze unverändert zurück und trennt die Nutzer', async () => {
+      const s = await neuerSpeicher();
+      const wer = { userId: 'anna' };
+      const dokument = {
+        id: 'd1', ...wer, gegenstandId: 'g1', dateiname: 'Größe & Maß.pdf',
+        dateityp: 'application/pdf', groesse: 5, hochgeladenAm: zeitpunkt('2026-03-01T10:00:00Z'),
+      };
+      const ausloeser = { id: 'w1', ...wer, name: 'Wandern', archiviert: true };
+      const zuordnung = {
+        id: 'z1', ...wer, ausloeserId: 'w1', gegenstandId: 'g1',
+        gueltigAb: zeitpunkt('2026-03-01T10:00:00Z'), gueltigBis: null,
+      };
+      const verknuepfung = { id: 'k1', ...wer, quelle: 'test', signal: 'hiking', ausloeserId: 'w1' };
+      const n = nutzung('2026-03-01', {
+        herkunft: 'ausloesung', ausloesungId: 'a1', zuordnungId: 'z1', korrigiert: true, entfernt: true,
+      });
+      const voll = gegenstand({
+        restwertCent: 0, status: 'verkauft', enddatum: tag('2026-03-05'), verkaufspreisCent: 7, notiz: 'a\nb',
+      });
+      await s.transaktion(async (r) => {
+        await r.gegenstaende.speichere('anna', voll);
+        await r.verlauf.speichere('anna', eintrag({ betragCent: 0 }));
+        await r.dokumente.speichere('anna', dokument);
+        await r.ausleihen.speichere('anna', ausleihe);
+        await r.ausloeser.speichere('anna', ausloeser);
+        await r.zuordnungen.speichere('anna', zuordnung);
+        await r.verknuepfungen.speichere('anna', verknuepfung);
+        await r.ausloesungen.anlegen('anna', ausloesung);
+        await r.nutzungen.speichere('anna', n);
+      });
+      const lies = (u: string) =>
+        s.transaktion(async (r) => [
+          await r.gegenstaende.finde(u, 'g1'),
+          await r.verlauf.finde(u, 'v1'),
+          await r.dokumente.finde(u, 'd1'),
+          await r.ausleihen.finde(u, 'l1'),
+          await r.ausloeser.finde(u, 'w1'),
+          await r.zuordnungen.finde(u, 'z1'),
+          await r.verknuepfungen.finde(u, 'test', 'hiking'),
+          await r.ausloesungen.finde(u, 'a1'),
+          await r.nutzungen.finde(u, 'n-2026-03-01'),
+        ]);
+      expect(await lies('anna')).toEqual([
+        voll, eintrag({ betragCent: 0 }), dokument, ausleihe, ausloeser, zuordnung, verknuepfung, ausloesung, n,
+      ]);
+      expect(await lies('bert')).toEqual(Array(9).fill(null));
+
+      const listen = (u: string) =>
+        s.transaktion(async (r) => [
+          await r.gegenstaende.liste(u),
+          await r.verlauf.fuerGegenstand(u, 'g1'),
+          await r.dokumente.fuerGegenstand(u, 'g1'),
+          await r.ausleihen.fuerGegenstand(u, 'g1'),
+          await r.ausloeser.liste(u),
+          await r.zuordnungen.fuerAusloeser(u, 'w1'),
+          await r.ausloesungen.liste(u),
+          await r.nutzungen.fuerAusloesung(u, 'a1'),
+        ]);
+      expect((await listen('anna')).map((l) => l.length)).toEqual(Array(8).fill(1));
+      expect((await listen('bert')).map((l) => l.length)).toEqual(Array(8).fill(0));
+    });
+
     test('Nutzer B kann Daten von Nutzer A weder lesen noch ändern noch löschen', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
         await r.ausloesungen.anlegen('anna', ausloesung);
@@ -60,7 +121,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('macht bei einem Fehler alles rückgängig', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await expect(
         s.transaktion(async (r) => {
           await r.gegenstaende.speichere('anna', gegenstand());
@@ -71,7 +132,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('Quelle und externe ID einer Auslösung sind je Nutzer eindeutig', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion((r) => r.ausloesungen.anlegen('anna', ausloesung));
       await expect(
         s.transaktion((r) => r.ausloesungen.anlegen('anna', { ...ausloesung, id: 'a2' })),
@@ -82,7 +143,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('eine Auslösung lässt sich nicht überschreiben', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion((r) => r.ausloesungen.anlegen('anna', ausloesung));
       await expect(
         s.transaktion((r) => r.ausloesungen.anlegen('anna', { ...ausloesung, externeId: 'e2' })),
@@ -90,7 +151,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('höchstens eine Hand-Nutzung je Gegenstand und Tag', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
         await r.nutzungen.speichere('anna', nutzung('2026-03-01'));
@@ -101,7 +162,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('höchstens eine Nutzung je Auslösung und Zuordnung', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       const n = nutzung('2026-03-01', { herkunft: 'ausloesung', ausloesungId: 'a1', zuordnungId: 'z1' });
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
@@ -114,7 +175,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('höchstens eine offene Ausleihe je Gegenstand', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
         await r.ausleihen.speichere('anna', { ...ausleihe, id: 'l0', zurueckAm: tag('2026-03-02') });
@@ -126,7 +187,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher): vo
     });
 
     test('mit dem Gegenstand verschwinden Verlauf, Ausleihen und Nutzungen', async () => {
-      const s = neuerSpeicher();
+      const s = await neuerSpeicher();
       await s.transaktion(async (r) => {
         await r.gegenstaende.speichere('anna', gegenstand());
         await r.verlauf.speichere('anna', eintrag());

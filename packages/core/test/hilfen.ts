@@ -1,7 +1,9 @@
-import type { Gegenstand } from '../src/domain/gegenstand.ts';
-import type { Nutzung } from '../src/domain/nutzung.ts';
-import type { Verlaufseintrag } from '../src/domain/verlauf.ts';
-import { kalendertag } from '../src/time/kalender.ts';
+import {
+  kalendertag,
+  type Gegenstand,
+  type Nutzung,
+  type Verlaufseintrag,
+} from '@follow/core';
 
 export const tag = kalendertag;
 

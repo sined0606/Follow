@@ -4,8 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./testing": { "types": "./dist/testing/index.d.ts", "default": "./dist/testing/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./vertrag": {
+      "types": "./dist-test/test/speicherVertrag.d.ts"
+    }
   },
-  "dependencies": { "temporal-polyfill": "1.0.9" }
+  "dependencies": {
+    "temporal-polyfill": "1.0.9"
+  }
 }

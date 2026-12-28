@@ -29,3 +29,16 @@ export function pruefeDokument({ dateityp, groesse, ...daten }: DokumentDaten): 
   if (groesse > MAX_DOKUMENT_BYTE) ungueltig('Datei ist größer als 20 MB');
   return { dateiname, dateityp, groesse };
 }
+
+const SIGNATUREN: readonly (readonly [(typeof DATEITYPEN)[number], RegExp])[] = [
+  ['application/pdf', /^%PDF-/],
+  ['image/jpeg', /^\xff\xd8\xff/],
+  ['image/png', /^\x89PNG\r\n/],
+  ['image/webp', /^RIFF[^]{4}WEBP/],
+];
+
+/** Erkennt erlaubte Dateitypen an den ersten Bytes, sonst null. */
+export function erkenneDateityp(inhalt: Uint8Array): (typeof DATEITYPEN)[number] | null {
+  const anfang = String.fromCharCode(...inhalt.subarray(0, 16));
+  return SIGNATUREN.find(([, muster]) => muster.test(anfang))?.[0] ?? null;
+}

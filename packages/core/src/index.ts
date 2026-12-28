@@ -12,7 +12,11 @@ export {
   type VerlaufseintragDaten,
 } from './domain/verlauf.ts';
 export * from './follow.ts';
+export * from './ports/dateien.ts';
 export * from './ports/speicher.ts';
 export * from './ports/umgebung.ts';
 export { kalendertag, zeitpunkt, type Kalendertag, type Zeitpunkt } from './time/kalender.ts';
-export { QUELLE_APP } from './use-cases/ausloeser.ts';
+export { QUELLE_APP, type AufgenommeneMeldung, type AusloeserMitGegenstaenden } from './use-cases/ausloeser.ts';
+export type { DokumentMitInhalt } from './use-cases/dokumente.ts';
+export type { GegenstandDetails, GegenstandUebersicht } from './use-cases/gegenstaende.ts';
+export type { EingetrageneNutzung } from './use-cases/nutzungen.ts';
