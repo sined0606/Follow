@@ -13,13 +13,14 @@ Follow zeigt, was teure Dinge wirklich kosten: pro Tag im Besitz und pro Nutzung
 
 Du brauchst Docker mit Compose und eine Adresse mit HTTPS. Ohne HTTPS funktionieren weder Anmeldung noch Installation auf dem Handy.
 
-1. `compose.yaml` in einen leeren Ordner legen und dort den Backup-Ordner anlegen. Follow läuft mit der Nutzer-ID 1000, ihr muss der Ordner gehören:
+1. Quelltext holen und darin den Backup-Ordner anlegen. Follow läuft mit der Nutzer-ID 1000, ihr muss der Ordner gehören:
 
    ```sh
+   git clone https://github.com/sined0606/Follow.git && cd Follow
    mkdir backup && sudo chown 1000:1000 backup
    ```
 
-2. Image bauen (im Ordner mit dem Quelltext):
+2. Image bauen:
 
    ```sh
    docker build -t follow .
@@ -106,6 +107,7 @@ Probier das einmal aus, bevor du es brauchst.
 
 ```sh
 docker compose exec follow follow backup now
+git pull
 docker build -t follow .
 docker compose up -d
 ```
@@ -169,5 +171,9 @@ Image für x86 und ARM bauen und veröffentlichen:
 ```sh
 docker buildx build --platform linux/amd64,linux/arm64 -t <registry>/follow:<version> --push .
 ```
+
+## Lizenz
+
+[AGPL-3.0](LICENSE). Du darfst Follow nutzen, ändern und weitergeben. Betreibst du eine veränderte Version für andere, musst du ihnen deren Quellcode anbieten. Pass dann auch den Link unter **Konto** an.
 
 Die Lizenzen der eingebauten Pakete liefert die App unter `/lizenzen.md` und `/lizenz-poppins.txt` mit aus.

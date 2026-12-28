@@ -422,6 +422,13 @@ describe('Personen', () => {
     expect(await screen.findByText('ben@x.org')).toBeTruthy();
   });
 
+  test('das Konto verlinkt Quellcode und Lizenz, wie es die AGPL verlangt', async () => {
+    seite('/konto', false);
+    const link = await screen.findByRole('link', { name: /Quellcode/ });
+    expect(link.getAttribute('href')).toBe('https://github.com/sined0606/Follow');
+    expect(link.textContent).toContain('AGPL-3.0');
+  });
+
   test('eigener Name im Konto änderbar', async () => {
     let name = 'Anna';
     seite('/konto', false);

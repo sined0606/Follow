@@ -90,6 +90,11 @@ export function Konto({ stand, neuLaden: standNeuLaden }: { stand: Anmeldestand;
         </button>
         </div>
       </Karte>
+      <p className="info">
+        <a href="https://github.com/sined0606/Follow" target="_blank" rel="noreferrer">
+          Quellcode (AGPL-3.0)
+        </a>
+      </p>
       {umbenennen && (
         <Fenster titel="Name ändern" schliessen={() => setUmbenennen(false)}>
           <Formular

@@ -11,6 +11,8 @@ RUN pnpm install --frozen-lockfile \
   && mkdir -p /app/web && cp -r apps/web/dist /app/web/dist
 
 FROM node:24-trixie-slim
+LABEL org.opencontainers.image.source=https://github.com/sined0606/Follow \
+  org.opencontainers.image.licenses=AGPL-3.0-only
 ENV NODE_ENV=production \
   FOLLOW_AUFRUF=follow \
   FOLLOW_HOST=0.0.0.0 \
@@ -18,6 +20,7 @@ ENV NODE_ENV=production \
   FOLLOW_DATEN=/data \
   FOLLOW_BACKUP_ORDNER=/backup
 COPY --from=bau /app /app
+COPY LICENSE /app/
 COPY --chmod=755 docker/follow /usr/local/bin/follow
 RUN mkdir /data && chown node:node /data
 USER node
