@@ -156,6 +156,18 @@ describe('Aufbau', () => {
     expect(screen.getByRole('button', { name: 'Günstigste zuerst' })).toBeTruthy();
   });
 
+  test('Nachtragen und Verleihen erklären, ab wann ein Tag möglich ist', async () => {
+    routen['GET /gegenstaende/g1'] = () => [200, details(1)];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Nachtragen' }));
+    expect(screen.getByText(/Ab dem Kaufdatum 01\.01\.2026/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Verlauf' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Verleihen' }));
+    expect(screen.getByText(/Ab dem Kaufdatum 01\.01\.2026/)).toBeTruthy();
+  });
+
   test('Detailseite hat Bereiche statt einer langen Seite', async () => {
     routen['GET /gegenstaende/g1'] = () => [200, details(1)];
     history.replaceState(null, '', '/gegenstand/g1');

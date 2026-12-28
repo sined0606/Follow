@@ -83,7 +83,7 @@ export function Nutzungen({ d, neuLaden }: AbschnittProps) {
               await fertig();
             }}
           >
-            <Feld titel="Tag" name="datum" type="date" min={g.kaufdatum} max={g.enddatum ?? heute()} defaultValue={g.enddatum ?? heute()} required />
+            <Feld titel="Tag" name="datum" type="date" min={g.kaufdatum} max={g.enddatum ?? heute()} defaultValue={g.enddatum ?? heute()} hinweis={`Ab dem Kaufdatum ${datumText(g.kaufdatum)}. Stimmt es nicht, ändere es über den Stift oben.`} required />
           </Formular>
         </Fenster>
       )}

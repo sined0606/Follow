@@ -73,7 +73,7 @@ export function Ausleihen({ d, neuLaden }: AbschnittProps) {
             }}
           >
             <Feld titel="An wen" name="anWen" autoComplete="off" required />
-            <Feld titel="Seit" name="von" type="date" min={g.kaufdatum} max={heute()} defaultValue={heute()} required />
+            <Feld titel="Seit" name="von" type="date" min={g.kaufdatum} max={heute()} defaultValue={heute()} hinweis={`Ab dem Kaufdatum ${datumText(g.kaufdatum)}. Stimmt es nicht, ändere es über den Stift oben.`} required />
           </Formular>
         </Fenster>
       )}
