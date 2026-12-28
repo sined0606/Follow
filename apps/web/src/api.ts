@@ -72,6 +72,7 @@ export interface AusloeserEintrag {
 export interface Anmeldestand {
   angemeldet: boolean;
   eingerichtet: boolean;
+  admin: boolean;
   email: string | null;
   sso: { name: string } | null;
 }
@@ -81,6 +82,10 @@ export interface Geraet {
   ip: string;
   zuletztAktiv: string;
   aktuell: boolean;
+}
+export interface PersonenListe {
+  konten: { id: string; email: string; admin: boolean; eingerichtet: boolean; angelegtAm: string }[];
+  einladungen: { id: string; email: string; gueltigBis: string }[];
 }
 export interface Einrichtung {
   totpAdresse: string;
@@ -142,6 +147,14 @@ export const api = {
     rufe('POST', '/backup-codes', { passwort }) as Promise<{ backupCodes: string[] }>,
   geraete: () => rufe('GET', '/geraete') as Promise<Geraet[]>,
   geraetAbmelden: (geraetId: string) => rufe('DELETE', `/geraete/${id(geraetId)}`),
+
+  einladung: (code: string) => rufe('POST', '/einladung', { code }) as Promise<{ email: string }>,
+  einladungAnnehmen: (code: string, passwort: string) => rufe('POST', '/einladung/annehmen', { code, passwort }),
+
+  personen: () => rufe('GET', '/personen') as Promise<PersonenListe>,
+  kontoAnlegen: (email: string, passwort: string) => rufe('POST', '/personen', { email, passwort }),
+  einladen: (email: string) => rufe('POST', '/personen/einladungen', { email }) as Promise<{ code: string }>,
+  einladungZurueckziehen: (eId: string) => rufe('DELETE', `/personen/einladungen/${id(eId)}`),
 
   uebersicht: () => rufe('GET', '/gegenstaende') as Promise<Uebersicht[]>,
   details: (gId: string) => rufe('GET', g(gId)) as Promise<Details>,

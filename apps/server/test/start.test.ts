@@ -43,7 +43,7 @@ beforeEach(async () => {
     FOLLOW_URL: URSPRUNG,
     FOLLOW_GEHEIMNIS: 'g'.repeat(40),
   });
-  await konto('anlegen');
+  await konto('add');
   server = await starte(konfiguration, { stream: strom() });
 });
 afterEach(async () => {
@@ -102,7 +102,7 @@ describe('Login über HTTP', () => {
       expect(antwort.json()).toEqual({ fehler: 'Zweiter Faktor fehlt' });
     }
     expect((await b.rufe('GET', '/anmeldung')).json()).toEqual({
-      angemeldet: true, eingerichtet: false, email: EMAIL, sso: null,
+      angemeldet: true, eingerichtet: false, admin: true, email: EMAIL, sso: null,
     });
   });
 
@@ -185,6 +185,41 @@ describe('Login über HTTP', () => {
   });
 });
 
+describe('Personen verwalten', () => {
+  const BEN = 'ben@example.org';
+
+  test('einladen, annehmen, anmelden. Danach sieht Ben weder Personen noch Annas Daten', async () => {
+    const anna = await angemeldet();
+    const { code } = (await anna.rufe('POST', '/personen/einladungen', { email: BEN })).json() as { code: string };
+    const ben = browser();
+    expect((await ben.rufe('POST', '/einladung', { code })).json()).toEqual({ email: BEN });
+    expect((await ben.rufe('POST', '/einladung/annehmen', { code, passwort: PASSWORT })).status).toBe(204);
+    expect((await ben.rufe('POST', '/einladung', { code })).status).toBe(404);
+    await ben.rufe('POST', '/anmeldung', { email: BEN, passwort: PASSWORT });
+    const { totpAdresse } = (await ben.rufe('POST', '/zweiter-faktor', { passwort: PASSWORT })).json() as { totpAdresse: string };
+    await ben.rufe('POST', '/anmeldung/code', { art: 'totp', code: totpCode(totpAdresse) });
+    expect((await ben.rufe('GET', '/gegenstaende')).status).toBe(200);
+    expect((await ben.rufe('GET', '/personen')).status).toBe(403);
+    expect((await anna.rufe('GET', '/personen')).json()).toMatchObject({
+      konten: [{ email: EMAIL, admin: true }, { email: BEN, admin: false, eingerichtet: true }],
+      einladungen: [],
+    });
+    expect(protokoll).not.toContain(code);
+  });
+
+  test('Konto direkt anlegen, Einladung zurückziehen', async () => {
+    const { rufe } = await angemeldet();
+    expect((await rufe('POST', '/personen', { email: BEN, passwort: 'zu kurz' })).status).toBe(400);
+    expect((await rufe('POST', '/personen', { email: BEN, passwort: PASSWORT })).status).toBe(204);
+    expect((await rufe('POST', '/personen', { email: BEN, passwort: PASSWORT })).status).toBe(409);
+    expect((await browser().rufe('POST', '/anmeldung', { email: BEN, passwort: PASSWORT })).status).toBe(200);
+    await rufe('POST', '/personen/einladungen', { email: 'cem@example.org' });
+    const { einladungen } = (await rufe('GET', '/personen')).json() as { einladungen: { id: string }[] };
+    expect((await rufe('DELETE', `/personen/einladungen/${einladungen[0]?.id ?? ''}`)).status).toBe(204);
+    expect((await rufe('GET', '/personen')).json()).toMatchObject({ einladungen: [] });
+  });
+});
+
 test('Daten, Dokumente und Sitzung überleben einen Neustart', async () => {
   const { rufe } = await angemeldet();
   const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -212,19 +247,26 @@ test('Daten, Dokumente und Sitzung überleben einen Neustart', async () => {
 describe('Konto-Befehle', () => {
   test('Passwort setzen wirkt bei laufendem Server und meldet überall ab', async () => {
     const { rufe } = await angemeldet();
-    expect(await konto('passwort', EMAIL, 'ganz neues Passwort')).toContain('abgemeldet');
+    expect(await konto('password', EMAIL, 'ganz neues Passwort')).toContain('abgemeldet');
     expect((await rufe('GET', '/gegenstaende')).status).toBe(401);
   });
 
   test('2FA zurücksetzen verlangt neues Einrichten', async () => {
     await angemeldet();
-    await konto('2fa-zuruecksetzen');
+    await konto('reset-2fa');
     const antwort = await browser().rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT });
     expect(antwort.json()).toEqual({ naechsterSchritt: 'einrichten' });
   });
 
   test('unbekannter Befehl zeigt die Hilfe', async () => {
-    await expect(konto('quatsch')).rejects.toThrow('anlegen');
+    await expect(konto('quatsch')).rejects.toThrow('pnpm user add');
+  });
+
+  test('Admin ernennen und zurücknehmen', async () => {
+    await konto('add', 'ben@example.org');
+    expect(await konto('make-admin', 'ben@example.org')).toContain('Admin');
+    expect(await konto('remove-admin')).toContain('kein Admin');
+    await expect(konto('remove-admin', 'ben@example.org')).rejects.toThrow('letzte');
   });
 });
 

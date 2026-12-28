@@ -4,13 +4,14 @@ import { Ladezustand, MeldungBereich, useLaden } from './bausteine.tsx';
 import { Link, usePfad } from './router.tsx';
 import { Anmelden } from './seiten/Anmelden.tsx';
 import { AusloeserSeite } from './seiten/Ausloeser.tsx';
+import { Einladung } from './seiten/Einladung.tsx';
 import { Detail } from './seiten/Detail.tsx';
 import { Einrichten } from './seiten/Einrichten.tsx';
 import { GegenstandFormular } from './seiten/GegenstandFormular.tsx';
 import { Konto } from './seiten/Konto.tsx';
 import { Uebersicht } from './seiten/Uebersicht.tsx';
 
-function Seite({ email, abgemeldet }: { email: string; abgemeldet: () => Promise<void> }) {
+function Seite({ email, admin, abgemeldet }: { email: string; admin: boolean; abgemeldet: () => Promise<void> }) {
   const pfad = usePfad();
   const [, id, bearbeiten] = /^\/gegenstand\/([^/]+)(\/bearbeiten)?$/.exec(pfad) ?? [];
   if (id && bearbeiten) return <GegenstandFormular key={id} id={id} />;
@@ -23,7 +24,7 @@ function Seite({ email, abgemeldet }: { email: string; abgemeldet: () => Promise
     case '/ausloeser':
       return <AusloeserSeite />;
     case '/konto':
-      return <Konto email={email} abgemeldet={abgemeldet} />;
+      return <Konto email={email} admin={admin} abgemeldet={abgemeldet} />;
     default:
       return (
         <main className="hinweis">
@@ -51,17 +52,19 @@ function Leiste() {
 }
 
 export function App() {
+  const pfad = usePfad();
   const { daten: stand, fehler, neuLaden } = useLaden(api.stand);
   useEffect(() => {
     beiAbmeldung(() => void neuLaden());
   }, [neuLaden]);
 
+  if (pfad === '/einladung') return <Einladung fertig={neuLaden} />;
   if (!stand) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
   if (!stand.angemeldet) return <Anmelden fertig={neuLaden} />;
   if (!stand.eingerichtet) return <Einrichten fertig={neuLaden} />;
   return (
     <MeldungBereich>
-      <Seite email={stand.email ?? ''} abgemeldet={neuLaden} />
+      <Seite email={stand.email ?? ''} admin={stand.admin} abgemeldet={neuLaden} />
       <Leiste />
     </MeldungBereich>
   );

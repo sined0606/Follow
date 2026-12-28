@@ -7,10 +7,14 @@ export interface Konsole {
   readonly melde: (text: string) => void;
 }
 
+const BEFEHLE = ['add', 'password', 'reset-2fa', 'make-admin', 'remove-admin'];
+
 const HILFE = `Befehle:
-  pnpm konto anlegen <email>             neues Konto
-  pnpm konto passwort <email>            Passwort neu setzen
-  pnpm konto 2fa-zuruecksetzen <email>   zweiten Faktor neu einrichten lassen`;
+  pnpm user add <email>            neues Konto, das erste wird Admin
+  pnpm user password <email>       Passwort neu setzen
+  pnpm user reset-2fa <email>      zweiten Faktor neu einrichten lassen
+  pnpm user make-admin <email>     zum Admin machen
+  pnpm user remove-admin <email>   Adminrechte entziehen`;
 
 /** Konten verwalten, auch bei laufendem Server. */
 export async function fuehreKontobefehlAus(
@@ -18,24 +22,32 @@ export async function fuehreKontobefehlAus(
   einstellungen: LoginEinstellungen,
   { fragePasswort, melde }: Konsole,
 ): Promise<void> {
-  if (!email || !['anlegen', 'passwort', '2fa-zuruecksetzen'].includes(befehl ?? '')) {
+  if (!email || !BEFEHLE.includes(befehl ?? '')) {
     throw new Error(HILFE);
   }
   await mkdir(path.dirname(einstellungen.datei), { recursive: true });
   const login = await oeffneLogin(einstellungen);
   try {
     switch (befehl) {
-      case 'anlegen':
+      case 'add':
         await login.verwaltung.kontoAnlegen(email, await fragePasswort());
         melde('Konto angelegt. Beim ersten Anmelden wird der zweite Faktor eingerichtet.');
         break;
-      case 'passwort':
+      case 'password':
         await login.verwaltung.passwortSetzen(email, await fragePasswort());
         melde('Passwort gesetzt. Alle Geräte sind abgemeldet.');
         break;
-      default:
+      case 'reset-2fa':
         await login.verwaltung.zweitenFaktorZuruecksetzen(email);
         melde('Zweiter Faktor entfernt. Alle Geräte sind abgemeldet.');
+        break;
+      case 'make-admin':
+        login.verwaltung.adminSetzen(email, true);
+        melde(`${email} ist jetzt Admin.`);
+        break;
+      default:
+        login.verwaltung.adminSetzen(email, false);
+        melde(`${email} ist kein Admin mehr.`);
     }
   } finally {
     await login.schliesse();

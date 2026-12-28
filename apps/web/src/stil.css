@@ -136,6 +136,12 @@ button:disabled {
   margin-top: 1.5rem;
   color: var(--rot);
 }
+.knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
 section > button + button {
   margin-left: 0.5rem;
 }

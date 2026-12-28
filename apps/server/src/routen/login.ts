@@ -28,6 +28,7 @@ export function anmeldeRouten(api: FastifyInstance, login: Login): void {
     return {
       angemeldet: sitzung !== null,
       eingerichtet: sitzung?.eingerichtet ?? false,
+      admin: sitzung?.admin ?? false,
       email: sitzung?.email ?? null,
       sso: login.sso && { name: login.sso.name },
     };

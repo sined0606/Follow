@@ -26,7 +26,7 @@ export function verlangeEigeneHerkunft(bereich: FastifyInstance, adresse: string
 export function verlangeSitzung(
   bereich: FastifyInstance,
   login: Login,
-  { mitZweitemFaktor }: { mitZweitemFaktor: boolean },
+  { mitZweitemFaktor, nurAdmin = false }: { mitZweitemFaktor: boolean; nurAdmin?: boolean },
 ): void {
   bereich.addHook('onRequest', async (anfrage, antwort) => {
     const sitzung = await login.sitzung(absender(anfrage));
@@ -35,6 +35,7 @@ export function verlangeSitzung(
     if (mitZweitemFaktor && !sitzung.eingerichtet) {
       return antwort.code(403).send({ fehler: 'Zweiter Faktor fehlt' });
     }
+    if (nurAdmin && !sitzung.admin) return antwort.code(403).send({ fehler: 'Nur für Admins' });
     anfrage.userId = sitzung.userId;
   });
 }

@@ -1,7 +1,8 @@
 import { IP_KOPF, oeffneBetterAuth, type LoginEinstellungen } from './betterAuth.ts';
+import type { Konto, OffeneEinladung } from './personen.ts';
 import { verwaltung, type Verwaltung } from './verwaltung.ts';
 
-export type { LoginEinstellungen, Verwaltung };
+export type { Konto, LoginEinstellungen, OffeneEinladung, Verwaltung };
 
 /** Was der Server über den Absender einer Anfrage weiß. */
 export interface Absender {
@@ -34,6 +35,7 @@ export interface Sitzung {
   readonly email: string;
   /** false: Es fehlt noch der zweite Faktor, nur die Einrichtung ist erlaubt. */
   readonly eingerichtet: boolean;
+  readonly admin: boolean;
   readonly cookies: readonly string[];
 }
 
@@ -123,8 +125,8 @@ export async function oeffneLogin(einstellungen: LoginEinstellungen): Promise<Lo
   async function sitzung(absender: Absender): Promise<Sitzung | null> {
     const s = await betterAuth.liesSitzung(koepfe(absender));
     if (!s) return null;
-    const { sitzungId: id, userId, email, zweiterFaktor: eingerichtet, cookies } = s;
-    return { id, userId, email, eingerichtet, cookies };
+    const { sitzungId: id, userId, email, zweiterFaktor: eingerichtet, admin, cookies } = s;
+    return { id, userId, email, eingerichtet, admin, cookies };
   }
 
   const offeneSitzungen = (userId: string) =>

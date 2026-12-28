@@ -276,6 +276,96 @@ describe('Anmelden', () => {
   });
 });
 
+describe('Personen', () => {
+  const PERSONEN = {
+    konten: [
+      { id: 'a', email: 'a@x.org', admin: true, eingerichtet: true, angelegtAm: '2026-01-01T10:00:00.000Z' },
+      { id: 'b', email: 'ben@x.org', admin: false, eingerichtet: false, angelegtAm: '2026-01-02T10:00:00.000Z' },
+    ],
+    einladungen: [{ id: 'e1', email: 'cem@x.org', gueltigBis: '2026-01-09T10:00:00.000Z' }],
+  };
+  const konto = (admin: boolean) => {
+    routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: true, admin, email: 'a@x.org', sso: null }];
+    routen['GET /geraete'] = () => [200, []];
+    routen['GET /personen'] = () => [200, PERSONEN];
+    history.replaceState(null, '', '/konto');
+    render(<App />);
+  };
+
+  test('Admins sehen alle Personen und verteilen einen Einladungslink', async () => {
+    routen['POST /personen/einladungen'] = (body) => {
+      expect(body).toEqual({ email: 'dana@x.org' });
+      return [201, { code: 'geheimer-code', gueltigBis: '2026-01-09T10:00:00.000Z' }];
+    };
+    konto(true);
+    expect(await screen.findByText('ben@x.org')).toBeTruthy();
+    expect(screen.getByText('cem@x.org')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Einladen' }));
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
+    await userEvent.click(screen.getByRole('button', { name: 'Link erstellen' }));
+    expect(await screen.findByText(`${location.origin}/einladung#geheimer-code`)).toBeTruthy();
+  });
+
+  test('Admins legen Konten direkt an', async () => {
+    let gesendet: unknown;
+    routen['POST /personen'] = (body) => {
+      gesendet = body;
+      return [204];
+    };
+    konto(true);
+    await userEvent.click(await screen.findByRole('button', { name: 'Konto anlegen' }));
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
+    await userEvent.type(screen.getByLabelText('Startpasswort'), ' zwölf Zeichen ');
+    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+    await waitFor(() => expect(gesendet).toEqual({ email: 'dana@x.org', passwort: ' zwölf Zeichen ' }));
+  });
+
+  test('ohne Adminrecht fehlt der Bereich und wird nicht geladen', async () => {
+    konto(false);
+    expect(await screen.findByText('Aktive Geräte')).toBeTruthy();
+    expect(screen.queryByText('Personen')).toBeNull();
+    expect(anfragen).not.toContain('GET /personen');
+  });
+
+  test('Einladung annehmen: eigenes Passwort, dann gleich angemeldet', async () => {
+    let angemeldet = false;
+    const passwoerter: unknown[] = [];
+    routen['GET /anmeldung'] = () => [200, { angemeldet, eingerichtet: false, admin: false, email: null, sso: null }];
+    routen['POST /einladung'] = (body) => (expect(body).toEqual({ code: 'abc' }), [200, { email: 'dana@x.org' }]);
+    routen['POST /einladung/annehmen'] = (body) => (passwoerter.push(body), [204]);
+    routen['POST /anmeldung'] = (body) => {
+      passwoerter.push(body);
+      angemeldet = true;
+      return [200, { naechsterSchritt: 'einrichten' }];
+    };
+    history.replaceState(null, '', '/einladung#abc');
+    render(<App />);
+    expect(await screen.findByText(/dana@x\.org/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Passwort'), 'ein langes Passwort');
+    await userEvent.type(screen.getByLabelText('Passwort wiederholen'), 'ein anderes Passwort');
+    await userEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('verschieden');
+    expect(passwoerter).toEqual([]);
+    await userEvent.clear(screen.getByLabelText('Passwort wiederholen'));
+    await userEvent.type(screen.getByLabelText('Passwort wiederholen'), 'ein langes Passwort');
+    await userEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }));
+    expect(await screen.findByText('Zweiter Faktor')).toBeTruthy();
+    expect(passwoerter).toEqual([
+      { code: 'abc', passwort: 'ein langes Passwort' },
+      { email: 'dana@x.org', passwort: 'ein langes Passwort' },
+    ]);
+    expect(location.pathname + location.hash).toBe('/');
+  });
+
+  test('abgelaufene Einladung wird erklärt', async () => {
+    routen['GET /anmeldung'] = () => [200, { angemeldet: false, eingerichtet: false, admin: false, email: null, sso: null }];
+    routen['POST /einladung'] = () => [404, { fehler: 'Einladung ist ungültig oder abgelaufen' }];
+    history.replaceState(null, '', '/einladung#alt');
+    render(<App />);
+    expect(await screen.findByText('Einladung ist ungültig oder abgelaufen')).toBeTruthy();
+  });
+});
+
 test('im Browser-Speicher landet nichts', async () => {
   routen['GET /gegenstaende'] = () => [200, [details(3)]];
   routen['GET /ausloeser'] = () => [200, []];

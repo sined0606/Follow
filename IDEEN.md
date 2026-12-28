@@ -5,3 +5,4 @@
 3. **An Konten verleihen:** Die andere Person kann „Heute benutzt“ tippen.
 4. **Geänderte Einträge in Health Connect:** Dort lassen sich Aktivitäten nachträglich ändern oder löschen. Version 1 behält den ersten Stand.
 5. **Kurze GPS-Aussetzer:** Zwei Aufenthalte mit wenigen Minuten Lücke als einen zählen. Dasselbe gilt für Neustarts von Home Assistant während eines Besuchs: Danach kann die Dauer von vorn beginnen.
+6. **Konten löschen und eigenes Passwort in der App ändern**

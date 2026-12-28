@@ -288,6 +288,9 @@ importers:
 
   packages/adapters/auth:
     dependencies:
+      '@follow/core':
+        specifier: workspace:*
+        version: link:../../core
       better-auth:
         specifier: 1.7.32
         version: 1.7.32(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.6(@types/node@24.19.5)(terser@5.51.4)))

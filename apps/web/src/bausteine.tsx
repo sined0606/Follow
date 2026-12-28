@@ -125,8 +125,8 @@ export function Feld({
 }
 
 /** Unverändert, denn bei Passwörtern zählt jedes Leerzeichen. */
-export function passwortAus(formular: HTMLFormElement): string {
-  const eintrag = new FormData(formular).get('passwort');
+export function passwortAus(formular: HTMLFormElement, name = 'passwort'): string {
+  const eintrag = new FormData(formular).get(name);
   return typeof eintrag === 'string' ? eintrag : '';
 }
 /** Liest ein Textfeld aus einem abgeschickten Formular. */

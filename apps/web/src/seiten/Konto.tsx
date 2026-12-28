@@ -4,6 +4,7 @@ import { Feld, Fenster, Formular, Ladezustand, passwortAus, useLaden, useMelder 
 import { zeitpunktText } from '../format.ts';
 import { gehe } from '../router.tsx';
 import { BackupCodes } from './BackupCodes.tsx';
+import { Personen } from './Personen.tsx';
 
 /** Kurzer Name aus der Browserkennung, nur zur Wiedererkennung. */
 function geraetename(kennung: string): string {
@@ -13,7 +14,7 @@ function geraetename(kennung: string): string {
   return [browser, system].filter(Boolean).join(' auf ') || 'Unbekanntes Gerät';
 }
 
-export function Konto({ email, abgemeldet }: { email: string; abgemeldet: () => Promise<void> }) {
+export function Konto({ email, admin, abgemeldet }: { email: string; admin: boolean; abgemeldet: () => Promise<void> }) {
   const { daten: geraete, fehler, neuLaden } = useLaden(api.geraete);
   const { versuche } = useMelder();
   const [codes, setCodes] = useState<string[] | 'fragen' | null>(null);
@@ -24,6 +25,7 @@ export function Konto({ email, abgemeldet }: { email: string; abgemeldet: () => 
         <h1>Konto</h1>
       </header>
       <p className="info">{email}</p>
+      {admin && <Personen />}
       <section>
         <h2>Aktive Geräte</h2>
         {!geraete && <Ladezustand fehler={fehler} neuLaden={neuLaden} />}

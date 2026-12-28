@@ -16,12 +16,19 @@ export const TESTLOGIN: Login = {
     kontoAnlegen: nichtImTest,
     passwortSetzen: nichtImTest,
     zweitenFaktorZuruecksetzen: nichtImTest,
+    konten: () => [],
+    adminSetzen: () => undefined,
+    einladen: nichtImTest,
+    einladungen: () => [],
+    einladungZurueckziehen: () => undefined,
+    einladung: () => ({ email: '' }),
+    einladungAnnehmen: nichtImTest,
   },
   sitzung: ({ cookie }) =>
     Promise.resolve(
       cookie === ''
         ? null
-        : { id: 's', userId: cookie, email: `${cookie}@x.org`, eingerichtet: cookie !== 'neu', cookies: [] },
+        : { id: 's', userId: cookie, email: `${cookie}@x.org`, eingerichtet: cookie !== 'neu', admin: cookie === 'admin', cookies: [] },
     ),
   anmelden: nichtImTest,
   bestaetigen: nichtImTest,

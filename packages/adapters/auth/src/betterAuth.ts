@@ -2,6 +2,7 @@ import { betterAuth, type AuthContext, type BetterAuthOptions } from 'better-aut
 import { getMigrations } from 'better-auth/db/migration';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import Database from 'better-sqlite3';
+import { personen, type Personen } from './personen.ts';
 
 export interface LoginEinstellungen {
   /** Eigene Datenbankdatei, getrennt von den Fachdaten. */
@@ -32,6 +33,8 @@ function optionen(e: LoginEinstellungen, datenbank: Database.Database) {
     logger: { disabled: true },
     // Neue Konten entstehen nur über die Verwaltung auf dem Server.
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: MIN_PASSWORT },
+    // Kommt nie aus einer Anfrage, nur aus der Verwaltung.
+    user: { additionalFields: { admin: { type: 'boolean', required: false, input: false } } },
     // Verlängert sich bei Nutzung höchstens einmal am Tag. cookieCache bleibt aus,
     // damit abgemeldete Geräte sofort draußen sind.
     session: { expiresIn: sitzung, updateAge: Math.min(TAG, sitzung / 2) },
@@ -49,6 +52,7 @@ function optionen(e: LoginEinstellungen, datenbank: Database.Database) {
 export interface BetterAuth {
   /** HTTP-Eingang mit eingebauter Bremse. */
   handler(anfrage: Request): Promise<Response>;
+  readonly personen: Personen;
   readonly konten: AuthContext['internalAdapter'];
   readonly hashe: (passwort: string) => Promise<string>;
   /** Löscht alle Zeilen, deren Feld den Wert hat. */
@@ -62,6 +66,7 @@ export interface BetterAuth {
     readonly userId: string;
     readonly email: string;
     readonly zweiterFaktor: boolean;
+    readonly admin: boolean;
     readonly cookies: readonly string[];
   } | null>;
   /** Geht an der gesperrten Registrierung vorbei. Liefert die userId. */
@@ -88,6 +93,7 @@ export async function oeffneBetterAuth(einstellungen: LoginEinstellungen): Promi
     const kontext = await auth.$context;
     return {
       handler: (anfrage) => auth.handler(anfrage),
+      personen: personen(datenbank),
       konten: kontext.internalAdapter,
       hashe: kontext.password.hash,
       async loesche(tabelle, feld, wert) {
@@ -102,6 +108,7 @@ export async function oeffneBetterAuth(einstellungen: LoginEinstellungen): Promi
           userId: user.id,
           email: user.email,
           zweiterFaktor: user.twoFactorEnabled === true,
+          admin: user.admin === true,
           cookies: headers.getSetCookie(),
         };
       },

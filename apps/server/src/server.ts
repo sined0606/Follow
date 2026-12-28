@@ -8,6 +8,7 @@ import { dokumenteRouten } from './routen/dokumente.ts';
 import { gegenstaendeRouten } from './routen/gegenstaende.ts';
 import { anmeldeRouten, einrichtungsRouten, kontoRouten } from './routen/login.ts';
 import { nutzungenRouten } from './routen/nutzungen.ts';
+import { einladungRouten, personenRouten } from './routen/personen.ts';
 import { verlaufRouten } from './routen/verlauf.ts';
 import { istSeite, sendeApp, webApp } from './webApp.ts';
 import { verlangeEigeneHerkunft, verlangeSitzung } from './zugang.ts';
@@ -80,6 +81,7 @@ export function baueServer(o: {
     (api, _, fertig) => {
       verlangeEigeneHerkunft(api, adresse);
       anmeldeRouten(api, login);
+      einladungRouten(api, login);
       fertig();
     },
     { prefix: '/api' },
@@ -109,6 +111,16 @@ export function baueServer(o: {
       dokumenteRouten(api, follow);
       ausloeserRouten(api, follow, uhr);
       kontoRouten(api, login);
+      fertig();
+    },
+    { prefix: '/api' },
+  );
+
+  server.register(
+    (api, _, fertig) => {
+      verlangeSitzung(api, login, { mitZweitemFaktor: true, nurAdmin: true });
+      verlangeEigeneHerkunft(api, adresse);
+      personenRouten(api, login);
       fertig();
     },
     { prefix: '/api' },

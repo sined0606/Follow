@@ -30,6 +30,14 @@ async function bestand() {
   return { ...app, gegenstand, ausloeser, ausloesung, nutzung, verlauf, eintrag, ausleihe, dokument };
 }
 
+const OFFEN = [
+  '/gesund',
+  '/api/anmeldung',
+  '/api/anmeldung/code',
+  '/api/einladung',
+  '/api/einladung/annehmen',
+];
+
 describe('Anmeldung', () => {
   it('verlangt sie bei jeder Route außer /gesund und dem Anmelden selbst', async () => {
     const { server } = testServer();
@@ -42,7 +50,7 @@ describe('Anmeldung', () => {
     expect(routen.length).toBeGreaterThan(20);
     expect(routen.filter((r) => !r.url.startsWith('/api/')).map((r) => r.url)).toContain('/gesund');
     for (const { method, url } of routen) {
-      if (url === '/gesund' || url === '/api/anmeldung' || url === '/api/anmeldung/code') continue;
+      if (OFFEN.includes(url)) continue;
       expect(url).toMatch(/^\/api\//);
       const antwort = await server.inject({
         method: method as 'GET',
@@ -51,6 +59,23 @@ describe('Anmeldung', () => {
       expect(antwort.statusCode, `${method} ${url}`).toBe(401);
       expect(antwort.headers['cache-control']).toBe('no-store');
     }
+  });
+
+  it('Personen verwalten dürfen nur Admins, bei jeder Route', async () => {
+    const { server, anna, als } = testServer();
+    const routen: { method: HTTPMethods; url: string }[] = [];
+    server.addHook('onRoute', (route) => {
+      if (!route.url.startsWith('/api/personen')) return;
+      for (const method of [route.method].flat()) routen.push({ method, url: route.url });
+    });
+    await server.ready();
+    expect(routen.length).toBeGreaterThanOrEqual(4);
+    for (const { method, url } of routen) {
+      const antwort = await anna(method as 'GET', url.replace(':id', 'x'));
+      expect([url, antwort.statusCode]).toEqual([url, 403]);
+      if (method !== 'HEAD') expect(antwort.json()).toEqual({ fehler: 'Nur für Admins' });
+    }
+    expect((await als('admin')('GET', '/api/personen')).statusCode).toBe(200);
   });
 
   it('gilt auch für unbekannte Pfade unter /api', async () => {

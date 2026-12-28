@@ -54,3 +54,10 @@ export const codeDaten = z.strictObject({
   code: z.string().min(1).max(32),
 });
 export const passwortDaten = z.strictObject({ passwort });
+
+const email = z.string().min(1).max(254);
+const code = z.string().min(1).max(100);
+export const emailDaten = z.strictObject({ email });
+export const kontoDaten = z.strictObject({ email, passwort });
+export const einladungCode = z.strictObject({ code });
+export const einladungAnnahme = z.strictObject({ code, passwort });
