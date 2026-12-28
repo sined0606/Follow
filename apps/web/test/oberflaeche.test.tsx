@@ -109,6 +109,68 @@ describe('Auslöser', () => {
   });
 });
 
+describe('Aufbau', () => {
+  const ohneInhalt = () => {
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /gegenstaende'] = () => [200, [details(1)]];
+  };
+
+  test('Avatar oben führt zum Konto, Plus unten legt das an, was zur Seite passt', async () => {
+    ohneInhalt();
+    routen['GET /geraete'] = () => [200, []];
+    render(<App />);
+    await screen.findByText('Wanderschuhe');
+    await userEvent.click(screen.getByRole('link', { name: 'Auslöser' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Neuer Auslöser' }));
+    expect(await screen.findByRole('dialog', { name: 'Neuer Auslöser' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(location.pathname).toBe('/ausloeser');
+    await userEvent.click(screen.getByRole('link', { name: 'Konto' }));
+    expect(await screen.findByText('Aktive Geräte')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Neuer Gegenstand' }));
+    expect(location.pathname).toBe('/neu');
+  });
+
+  test('Übersicht trennt aktive und frühere Gegenstände', async () => {
+    ohneInhalt();
+    const verkauft = details(1, { gegenstand: { ...SCHUHE, id: 'g0', name: 'Alte Schuhe', status: 'verkauft' } });
+    routen['GET /gegenstaende'] = () => [200, [details(1), verkauft]];
+    render(<App />);
+    await screen.findByText('Wanderschuhe');
+    expect(screen.queryByText('Alte Schuhe')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Nicht mehr da' }));
+    expect(screen.getByText('Alte Schuhe')).toBeTruthy();
+    expect(screen.queryByText('Wanderschuhe')).toBeNull();
+  });
+
+  test('Sortierknopf dreht die Reihenfolge um', async () => {
+    ohneInhalt();
+    const oftGenutzt = details(10, { gegenstand: { ...SCHUHE, id: 'g0', name: 'Rucksack' } });
+    routen['GET /gegenstaende'] = () => [200, [oftGenutzt, details(1)]];
+    render(<App />);
+    await screen.findByText('Wanderschuhe');
+    const namen = () => screen.getAllByText(/^(Wanderschuhe|Rucksack)$/).map((e) => e.textContent);
+    expect(namen()).toEqual(['Wanderschuhe', 'Rucksack']);
+    await userEvent.click(screen.getByRole('button', { name: 'Teuerste zuerst' }));
+    expect(namen()).toEqual(['Rucksack', 'Wanderschuhe']);
+    expect(screen.getByRole('button', { name: 'Günstigste zuerst' })).toBeTruthy();
+  });
+
+  test('Detailseite hat Bereiche statt einer langen Seite', async () => {
+    routen['GET /gegenstaende/g1'] = () => [200, details(1)];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Heute benutzt' });
+    expect(screen.queryByText('Pflege und Folgekosten')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Verlauf' }));
+    expect(screen.getByText('Pflege und Folgekosten')).toBeTruthy();
+    expect(screen.getByText('Ausgeliehen')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Dokumente' }));
+    expect(screen.getByRole('button', { name: 'Hochladen' })).toBeTruthy();
+    expect(screen.queryByText('Pflege und Folgekosten')).toBeNull();
+  });
+});
+
 describe('Detailseite', () => {
   test('„Heute benutzt“ zählt hoch, Rückgängig zählt zurück', async () => {
     let benutzt = false;
@@ -284,11 +346,11 @@ describe('Personen', () => {
     ],
     einladungen: [{ id: 'e1', email: 'cem@x.org', gueltigBis: '2026-01-09T10:00:00.000Z' }],
   };
-  const konto = (admin: boolean) => {
+  const seite = (pfad: string, admin: boolean) => {
     routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: true, admin, email: 'a@x.org', sso: null }];
     routen['GET /geraete'] = () => [200, []];
     routen['GET /personen'] = () => [200, PERSONEN];
-    history.replaceState(null, '', '/konto');
+    history.replaceState(null, '', pfad);
     render(<App />);
   };
 
@@ -297,7 +359,7 @@ describe('Personen', () => {
       expect(body).toEqual({ email: 'dana@x.org' });
       return [201, { code: 'geheimer-code', gueltigBis: '2026-01-09T10:00:00.000Z' }];
     };
-    konto(true);
+    seite('/admin', true);
     expect(await screen.findByText('ben@x.org')).toBeTruthy();
     expect(screen.getByText('cem@x.org')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Einladen' }));
@@ -312,7 +374,7 @@ describe('Personen', () => {
       gesendet = body;
       return [204];
     };
-    konto(true);
+    seite('/admin', true);
     await userEvent.click(await screen.findByRole('button', { name: 'Konto anlegen' }));
     await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
     await userEvent.type(screen.getByLabelText('Startpasswort'), ' zwölf Zeichen ');
@@ -320,10 +382,19 @@ describe('Personen', () => {
     await waitFor(() => expect(gesendet).toEqual({ email: 'dana@x.org', passwort: ' zwölf Zeichen ' }));
   });
 
+  test('Admins kommen über das Konto zur Administration', async () => {
+    seite('/konto', true);
+    await userEvent.click(await screen.findByRole('link', { name: /Administration/ }));
+    expect(await screen.findByText('ben@x.org')).toBeTruthy();
+  });
+
   test('ohne Adminrecht fehlt der Bereich und wird nicht geladen', async () => {
-    konto(false);
+    seite('/konto', false);
     expect(await screen.findByText('Aktive Geräte')).toBeTruthy();
-    expect(screen.queryByText('Personen')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Administration/ })).toBeNull();
+    cleanup();
+    seite('/admin', false);
+    expect(await screen.findByText('Diese Seite gibt es nicht.')).toBeTruthy();
     expect(anfragen).not.toContain('GET /personen');
   });
 

@@ -1,6 +1,7 @@
+import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { useState } from 'react';
 import { api, type AusloeserEintrag, type Uebersicht as Eintrag } from '../api.ts';
-import { Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
+import { Auswahl, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
 import { tageText } from '../format.ts';
 import { Link } from '../router.tsx';
 import { sortiere, type Kennzahl, type Richtung } from '../sortierung.ts';
@@ -69,6 +70,7 @@ export function Uebersicht() {
     return { gegenstaende, ausloeser };
   });
   const [nach, setNach] = useState<Kennzahl>('proNutzungstag');
+  const [bestand, setBestand] = useState<'aktiv' | 'frueher'>('aktiv');
   const [richtung, setRichtung] = useState<Richtung>('teuer');
 
   if (!daten) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
@@ -86,47 +88,32 @@ export function Uebersicht() {
   }
 
   const sortiert = sortiere(gegenstaende, nach, richtung);
-  const aktive = sortiert.filter((u) => u.gegenstand.status === 'aktiv');
-  const fruehere = sortiert.filter((u) => u.gegenstand.status !== 'aktiv');
-  const wahl = (k: Kennzahl, text: string) => (
-    <button type="button" aria-pressed={nach === k} onClick={() => setNach(k)}>
-      {text}
-    </button>
-  );
+  const gezeigt = sortiert.filter((u) => (u.gegenstand.status === 'aktiv') === (bestand === 'aktiv'));
+  const Pfeil = richtung === 'teuer' ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 
   return (
     <main>
-      <header className="kopf">
-        <h1>Follow</h1>
-        <Link href="/neu" className="neu">
-          Neu
-        </Link>
-      </header>
+      <h1 className="nur-vorlesen">Übersicht</h1>
       <Schnellknoepfe liste={ausloeser} neuLaden={neuLaden} />
-      <div className="sortieren">
-        <div className="wahl" role="group" aria-label="Kosten anzeigen">
-          {wahl('proNutzungstag', 'Pro Nutzung')}
-          {wahl('proBesitztag', 'Pro Tag')}
-        </div>
-        <button type="button" className="still" onClick={() => setRichtung(richtung === 'teuer' ? 'guenstig' : 'teuer')}>
-          {richtung === 'teuer' ? 'Teuerste zuerst' : 'Günstigste zuerst'}
+      <div className="filter">
+        <Auswahl titel="Bestand" werte={{ aktiv: 'Aktiv', frueher: 'Nicht mehr da' }} wert={bestand} waehle={setBestand} />
+        <Auswahl titel="Kosten anzeigen" werte={{ proNutzungstag: 'Pro Nutzung', proBesitztag: 'Pro Tag' }} wert={nach} waehle={setNach} />
+        <button
+          type="button"
+          className="rund"
+          aria-label={richtung === 'teuer' ? 'Teuerste zuerst' : 'Günstigste zuerst'}
+          title={richtung === 'teuer' ? 'Teuerste zuerst' : 'Günstigste zuerst'}
+          onClick={() => setRichtung(richtung === 'teuer' ? 'guenstig' : 'teuer')}
+        >
+          <Pfeil aria-hidden size={20} />
         </button>
       </div>
+      {gezeigt.length === 0 && <p className="hinweis">{bestand === 'aktiv' ? 'Gerade nichts Aktives.' : 'Noch alles da.'}</p>}
       <ul className="liste">
-        {aktive.map((u) => (
+        {gezeigt.map((u) => (
           <Zeile key={u.gegenstand.id} eintrag={u} nach={nach} />
         ))}
       </ul>
-      {fruehere.length > 0 && (
-        <section className="frueher">
-          <h2>Nicht mehr da</h2>
-          <ul className="liste">
-            {fruehere.map((u) => (
-              <Zeile key={u.gegenstand.id} eintrag={u} nach={nach} />
-            ))}
-          </ul>
-        </section>
-      )}
     </main>
   );
 }

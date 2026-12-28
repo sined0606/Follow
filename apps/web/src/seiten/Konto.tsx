@@ -1,10 +1,10 @@
+import { ChevronRight, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api.ts';
-import { Feld, Fenster, Formular, Ladezustand, passwortAus, useLaden, useMelder } from '../bausteine.tsx';
+import { Feld, Fenster, Formular, Karte, Ladezustand, passwortAus, useLaden, useMelder } from '../bausteine.tsx';
 import { zeitpunktText } from '../format.ts';
-import { gehe } from '../router.tsx';
+import { gehe, Link } from '../router.tsx';
 import { BackupCodes } from './BackupCodes.tsx';
-import { Personen } from './Personen.tsx';
 
 /** Kurzer Name aus der Browserkennung, nur zur Wiedererkennung. */
 function geraetename(kennung: string): string {
@@ -25,9 +25,23 @@ export function Konto({ email, admin, abgemeldet }: { email: string; admin: bool
         <h1>Konto</h1>
       </header>
       <p className="info">{email}</p>
-      {admin && <Personen />}
-      <section>
-        <h2>Aktive Geräte</h2>
+      {admin && (
+        <ul className="liste">
+          <li>
+            <Link href="/admin" className="zeile">
+              <span className="symbol">
+                <Users aria-hidden size={18} />
+              </span>
+              <span className="wer">
+                <strong>Administration</strong>
+                <small>Personen und Einladungen</small>
+              </span>
+              <ChevronRight aria-hidden size={18} />
+            </Link>
+          </li>
+        </ul>
+      )}
+      <Karte symbol={Smartphone} titel="Aktive Geräte">
         {!geraete && <Ladezustand fehler={fehler} neuLaden={neuLaden} />}
         <ul className="eintraege">
           {geraete?.map((g) => (
@@ -44,9 +58,9 @@ export function Konto({ email, admin, abgemeldet }: { email: string; admin: bool
             </li>
           ))}
         </ul>
-      </section>
-      <section>
-        <h2>Sicherheit</h2>
+      </Karte>
+      <Karte symbol={ShieldCheck} titel="Sicherheit">
+        <div className="knoepfe">
         <button type="button" onClick={() => setCodes('fragen')}>
           Neue Backup-Codes
         </button>
@@ -62,7 +76,8 @@ export function Konto({ email, admin, abgemeldet }: { email: string; admin: bool
         >
           Abmelden
         </button>
-      </section>
+        </div>
+      </Karte>
       {codes !== null && (
         <Fenster titel="Neue Backup-Codes" schliessen={() => setCodes(null)}>
           {codes === 'fragen' ? (

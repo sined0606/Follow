@@ -1,6 +1,7 @@
+import { FileText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api, type Dokument } from '../api.ts';
-import { Fenster, Formular, useMelder } from '../bausteine.tsx';
+import { Fenster, Formular, Karte, useMelder } from '../bausteine.tsx';
 import { zeitpunktText } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
 
@@ -25,13 +26,9 @@ export function Dokumente({ d, neuLaden }: AbschnittProps) {
   }
 
   return (
-    <section>
-      <header>
-        <h2>Dokumente</h2>
-        <button type="button" className="still" disabled={laeuft} onClick={() => auswahl.current?.click()}>
+    <Karte symbol={FileText} titel="Dokumente" aktion={<button type="button" className="still" disabled={laeuft} onClick={() => auswahl.current?.click()}>
           {laeuft ? 'Lädt hoch …' : 'Hochladen'}
-        </button>
-      </header>
+        </button>}>
       <input
         ref={auswahl}
         type="file"
@@ -74,6 +71,6 @@ export function Dokumente({ d, neuLaden }: AbschnittProps) {
           />
         </Fenster>
       )}
-    </section>
+    </Karte>
   );
 }

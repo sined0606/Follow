@@ -1,8 +1,36 @@
+@font-face {
+  font-family: Poppins;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/poppins/files/poppins-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Poppins;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/poppins/files/poppins-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Poppins;
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/poppins/files/poppins-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Poppins;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/poppins/files/poppins-latin-700-normal.woff2') format('woff2');
+}
+
+/* Aufbau nach dem Vorbild TREK: schwebende Leisten, Pillen, Karten, Fenster von unten.
+   Farben nur über diese Werte, nie direkt in den Regeln. */
 :root {
   color-scheme: light dark;
-  --grund: light-dark(#fff, #0e1626);
-  --flaeche: light-dark(#eef2f8, #18233a);
-  --linie: light-dark(#d3dbe8, #2c3a56);
+  --grund: light-dark(#eef1f6, #0b111d);
+  --karte: light-dark(#fff, #161f33);
+  --flaeche: light-dark(#e3e8f1, #202c46);
+  --linie: light-dark(#dde3ed, #293654);
   --text: light-dark(#15233b, #eaf0fa);
   --leise: light-dark(#53627c, #a3b1ca);
   --marine: #12366b;
@@ -11,6 +39,9 @@
   --gelb: #ffd75e;
   --tinte: #15233b;
   --rot: light-dark(#c22a22, #ff8f86);
+  --glas: light-dark(#ffffffd9, #161f33d9);
+  --schatten: 0 1px 2px #0a122214, 0 6px 20px #0a122212;
+  --rund: 1.1rem;
   --rand: 1rem;
 }
 * {
@@ -20,7 +51,7 @@ body {
   margin: 0;
   background: var(--grund);
   color: var(--text);
-  font: 1rem/1.45 system-ui, sans-serif;
+  font: 0.95rem/1.5 Poppins, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
 }
@@ -35,16 +66,21 @@ h1 {
   font-size: 1.6rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 h2 {
-  font-size: 1.05rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 small {
   display: block;
   color: var(--leise);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 400;
+}
+strong {
+  font-weight: 600;
 }
 a {
   color: var(--verweis);
@@ -57,27 +93,131 @@ a {
 main {
   max-width: 40rem;
   margin: 0 auto;
-  padding: calc(var(--rand) + env(safe-area-inset-top)) var(--rand) calc(6rem + env(safe-area-inset-bottom));
+  padding: 0.75rem var(--rand) calc(8rem + env(safe-area-inset-bottom));
 }
 section {
-  margin-top: 1.75rem;
+  margin-top: 1rem;
 }
-section > header,
 .kopf,
 dialog > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem;
 }
 .kopf {
   min-height: 44px;
   margin-bottom: 0.75rem;
 }
-.kopf > a:not(.neu) {
-  display: inline-flex;
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Karte mit getönter Kopfzeile */
+.karte {
+  overflow: hidden;
+  padding: 0 1rem 0.6rem;
+  border: 1px solid var(--linie);
+  border-radius: var(--rund);
+  background: var(--karte);
+  box-shadow: var(--schatten);
+}
+.karte > header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
+  column-gap: 0.7rem;
+  min-height: 60px;
+  margin: 0 -1rem 0.4rem;
+  padding: 0.5rem 0.6rem 0.5rem 1rem;
+  background: var(--flaeche);
+}
+.karte > header small {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: -0.35rem;
+}
+.karte > header:has(small) > :is(.symbol, button) {
+  grid-row: span 2;
+}
+.karte > header button:not(.still) {
   min-height: 44px;
+}
+.karte > .leer {
+  padding-block: 0.6rem;
+}
+.symbol {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: var(--karte);
+  color: var(--verweis);
+}
+.marker {
+  padding: 0.15rem 0.6rem;
+  border-radius: 99px;
+  background: var(--knopf);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--marine);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Umschalter als Pillen */
+.auswahl {
+  display: flex;
+  padding: 0.2rem;
+  border-radius: 99px;
+  background: var(--flaeche);
+}
+.auswahl button {
+  min-height: 44px;
+  padding: 0.2rem 0.8rem;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--leise);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.auswahl [aria-pressed='true'] {
+  background: var(--knopf);
+  color: #fff;
+}
+.rund {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--karte);
+  color: var(--text);
+  box-shadow: var(--schatten);
+}
+.rund svg {
+  display: block;
 }
 .info,
 .leer {
@@ -93,27 +233,25 @@ dialog > header {
 /* Knöpfe */
 button,
 .knopf,
-.haupt,
-.neu {
+.haupt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0.5rem 1rem;
+  padding: 0.4rem 1.1rem;
   border: 1px solid var(--linie);
-  border-radius: 0.5rem;
-  background: var(--grund);
+  border-radius: 99px;
+  background: var(--karte);
   color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
 }
 button:disabled {
   opacity: 0.55;
 }
-.haupt,
-.neu {
+.haupt {
   border-color: var(--knopf);
   background: var(--knopf);
   color: #fff;
@@ -140,13 +278,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.8rem;
-}
-section > button + button {
-  margin-left: 0.5rem;
-}
-section > h2 + button {
-  margin-top: 0.6rem;
+  margin-block: 0.4rem;
 }
 
 /* Preisschild: Spitze mit Loch links, wie am Regal */
@@ -154,38 +286,40 @@ section > h2 + button {
   flex: none;
   display: inline-block;
   padding: 0.4rem 0.75rem 0.4rem 1.7rem;
-  background: radial-gradient(circle at 0.95rem 50%, var(--grund) 0.2rem, var(--gelb) 0.24rem);
+  background: radial-gradient(circle at 0.95rem 50%, var(--karte) 0.2rem, var(--gelb) 0.24rem);
   clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
   color: var(--tinte);
   text-align: right;
 }
 .schild strong {
   display: block;
-  font-size: 1.15rem;
-  line-height: 1.2;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .schild small {
   color: inherit;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
 }
 .schild.leer {
   background: var(--flaeche);
   color: var(--leise);
 }
 .schild.leer strong {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 500;
 }
 
 /* Übersicht */
 .schnell {
-  margin: 0 0 1.25rem;
-  padding: 1rem;
-  border-radius: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 1.1rem;
+  border-radius: var(--rund);
   background: var(--marine);
   color: #fff;
+  box-shadow: var(--schatten);
 }
 .schnell div {
   display: flex;
@@ -198,72 +332,81 @@ section > h2 + button {
   background: #fff;
   color: var(--marine);
 }
-.sortieren {
+.filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem;
+  gap: 0.6rem;
 }
-.wahl {
-  display: flex;
+.filter .auswahl:first-child {
+  flex-basis: 100%;
 }
-.wahl button {
-  padding-inline: 0.75rem;
-}
-.wahl button:first-child {
-  border-radius: 0.5rem 0 0 0.5rem;
-}
-.wahl button:last-child {
-  margin-left: -1px;
-  border-radius: 0 0.5rem 0.5rem 0;
-}
-.wahl [aria-pressed='true'] {
-  border-color: var(--knopf);
-  background: var(--knopf);
-  color: #fff;
+.filter .auswahl:first-child button {
+  flex: 1;
 }
 .liste,
 .eintraege {
   list-style: none;
 }
 .liste {
-  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
 }
-.liste li,
-.eintraege li {
-  border-bottom: 1px solid var(--linie);
+.eintraege li + li {
+  border-top: 1px solid var(--linie);
 }
-.zeile,
+.zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 72px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--linie);
+  border-radius: var(--rund);
+  background: var(--karte);
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+  box-shadow: var(--schatten);
+}
+.zeile .symbol {
+  background: var(--flaeche);
+}
+.zeile .wer {
+  flex: 1;
+}
+.zeile > svg {
+  flex: none;
+  color: var(--leise);
+}
 .eintrag {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  min-height: 64px;
-  padding: 0.75rem 0;
+  padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 0.4rem;
   background: none;
-  color: inherit;
   font-weight: 400;
   text-align: left;
-  text-decoration: none;
 }
 .wer {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.frueher .schild:not(.leer) {
-  filter: saturate(0.45);
 }
 
 /* Detailseite */
 .kennzahlen {
   margin-top: 1rem;
   padding: 1.25rem 1rem 0.75rem;
-  border-radius: 0.75rem;
+  border-radius: var(--rund);
   background: var(--marine);
   color: #fff;
 }
@@ -316,12 +459,13 @@ tbody tr {
 .heute {
   flex-direction: column;
   width: 100%;
-  min-height: 72px;
+  min-height: 68px;
   margin-top: 1rem;
   border-color: var(--knopf);
   background: var(--knopf);
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 .heute.gezaehlt {
   background: transparent;
@@ -338,7 +482,11 @@ tbody tr {
   min-height: 56px;
   padding: 0.35rem 0;
 }
-.eintraege li > :first-child {
+.eintraege li {
+  gap: 0.6rem;
+}
+.eintraege li > :first-child:not(.avatar),
+.eintraege .wer {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -346,9 +494,12 @@ tbody tr {
 .eintraege a {
   text-decoration: none;
 }
-.eintrag {
+.eintraege .still {
+  padding-inline: 0.3rem;
+  font-size: 0.85rem;
+}
+.eintraege .eintrag {
   min-height: 48px;
-  padding: 0;
 }
 
 /* Formulare */
@@ -374,10 +525,11 @@ textarea {
   min-height: 48px;
   padding: 0.6rem 0.75rem;
   border: 1px solid light-dark(#8593ab, #5d6f92);
-  border-radius: 0.5rem;
-  background: var(--grund);
+  border-radius: 0.8rem;
+  background: var(--karte);
   color: inherit;
   font: inherit;
+  font-size: 1rem;
 }
 ::placeholder {
   color: var(--leise);
@@ -419,8 +571,8 @@ dialog {
   margin: auto auto 0;
   padding: 1rem var(--rand) calc(1.25rem + env(safe-area-inset-bottom));
   border: 0;
-  border-radius: 1rem 1rem 0 0;
-  background: var(--grund);
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--karte);
   color: inherit;
 }
 dialog::backdrop {
@@ -431,7 +583,7 @@ dialog::backdrop {
   position: fixed;
   z-index: 2;
   right: var(--rand);
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(6.2rem + env(safe-area-inset-bottom));
   left: var(--rand);
   display: flex;
   align-items: center;
@@ -440,8 +592,8 @@ dialog::backdrop {
   max-width: 38rem;
   min-height: 56px;
   margin: 0 auto;
-  padding: 0.4rem 0.5rem 0.4rem 1rem;
-  border-radius: 0.6rem;
+  padding: 0.4rem 0.5rem 0.4rem 1.25rem;
+  border-radius: 99px;
   background: var(--gelb);
   color: var(--tinte);
   font-weight: 600;
@@ -451,37 +603,177 @@ dialog::backdrop {
   background: none;
   color: inherit;
 }
+/* Rahmen: beide Leisten schweben */
+.rahmen {
+  display: contents;
+}
+.oben {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 38rem;
+  margin: calc(0.6rem + env(safe-area-inset-top)) auto 0;
+  padding: 0.4rem 0.5rem;
+  width: calc(100% - 2 * var(--rand));
+  border-radius: 99px;
+  background: var(--karte);
+  box-shadow: var(--schatten);
+}
+.marke {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  color: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.marke .symbol {
+  border-radius: 50%;
+  background: var(--gelb);
+  color: var(--tinte);
+}
+.oben .avatar {
+  width: 44px;
+  height: 44px;
+}
 .leiste {
   position: fixed;
   z-index: 1;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: var(--rand);
+  bottom: calc(0.8rem + env(safe-area-inset-bottom));
+  left: var(--rand);
   display: flex;
-  justify-content: center;
-  padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid var(--linie);
-  background: var(--grund);
+  align-items: center;
+  justify-content: space-around;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 0.4rem;
+  border: 1px solid var(--linie);
+  border-radius: 99px;
+  background: var(--glas);
+  box-shadow: 0 8px 30px #0a122233;
+  backdrop-filter: blur(14px);
 }
 .leiste a {
   flex: 1;
-  max-width: 13rem;
-  padding: 1rem 0.5rem;
-  border-top: 3px solid transparent;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  border-radius: 99px;
   color: var(--leise);
-  font-weight: 600;
-  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 500;
   text-decoration: none;
 }
 .leiste [aria-current] {
-  border-top-color: var(--knopf);
-  color: var(--text);
+  color: var(--verweis);
+  font-weight: 600;
+}
+.leiste .plus {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-inline: 0.5rem;
+  background: var(--knopf);
+  color: #fff;
+}
+@media (max-width: 480px) {
+  .detail .auswahl button {
+    padding-inline: 0.55rem;
+  }
+}
+/* Schmale Handys: Bereiche in eigener Zeile */
+@media (max-width: 389px) {
+  .detail .kopf {
+    flex-wrap: wrap;
+  }
+  .detail .kopf .auswahl {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .detail .kopf .auswahl button {
+    flex: 1;
+  }
+}
+@media (max-width: 799px) {
+  .detailseite .oben,
+  .formularseite > * {
+    display: none;
+  }
+}
+/* Am Rechner wandert die Leiste nach oben, Karten stehen nebeneinander. */
+@media (min-width: 800px) {
+  .oben {
+    max-width: 62rem;
+  }
+  main {
+    max-width: 64rem;
+    padding-bottom: 3rem;
+  }
+  main.schmal,
+  main:has(> .formular) {
+    max-width: 40rem;
+  }
+  .leiste {
+    top: calc(0.6rem + env(safe-area-inset-top));
+    bottom: auto;
+    width: 22rem;
+    padding: 0.2rem;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .leiste a:not(.plus) {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+  .leiste .plus {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .liste {
+    grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+  }
+  .filter {
+    justify-content: flex-start;
+  }
+  .filter .auswahl:first-child {
+    flex-basis: auto;
+  }
+  .meldung {
+    bottom: 1.5rem;
+  }
+  dialog {
+    width: 32rem;
+    margin: auto;
+    border-radius: 1.5rem;
+  }
 }
 
 /* Anmelden, Einrichten, Leerstand */
 .tuer {
   max-width: 26rem;
-  padding-top: 12vh;
+  margin-top: max(1rem, 10vh);
+  padding: 1.75rem 1.5rem;
+  border-radius: 1.5rem;
+  background: var(--karte);
+  box-shadow: var(--schatten);
+}
+@media (max-width: 460px) {
+  .tuer {
+    margin-inline: var(--rand);
+  }
 }
 .tuer h1 small {
   margin-top: 0.3rem;

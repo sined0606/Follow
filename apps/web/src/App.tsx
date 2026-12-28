@@ -1,3 +1,4 @@
+import { LayoutGrid, Plus, Tag, Zap } from 'lucide-react';
 import { useEffect } from 'react';
 import { api, beiAbmeldung } from './api.ts';
 import { Ladezustand, MeldungBereich, useLaden } from './bausteine.tsx';
@@ -9,6 +10,7 @@ import { Detail } from './seiten/Detail.tsx';
 import { Einrichten } from './seiten/Einrichten.tsx';
 import { GegenstandFormular } from './seiten/GegenstandFormular.tsx';
 import { Konto } from './seiten/Konto.tsx';
+import { Administration } from './seiten/Personen.tsx';
 import { Uebersicht } from './seiten/Uebersicht.tsx';
 
 function Seite({ email, admin, abgemeldet }: { email: string; admin: boolean; abgemeldet: () => Promise<void> }) {
@@ -16,6 +18,7 @@ function Seite({ email, admin, abgemeldet }: { email: string; admin: boolean; ab
   const [, id, bearbeiten] = /^\/gegenstand\/([^/]+)(\/bearbeiten)?$/.exec(pfad) ?? [];
   if (id && bearbeiten) return <GegenstandFormular key={id} id={id} />;
   if (id) return <Detail key={id} id={id} />;
+  if (pfad === '/admin' && admin) return <Administration />;
   switch (pfad) {
     case '/':
       return <Uebersicht />;
@@ -23,6 +26,8 @@ function Seite({ email, admin, abgemeldet }: { email: string; admin: boolean; ab
       return <GegenstandFormular />;
     case '/ausloeser':
       return <AusloeserSeite />;
+    case '/ausloeser/neu':
+      return <AusloeserSeite neu />;
     case '/konto':
       return <Konto email={email} admin={admin} abgemeldet={abgemeldet} />;
     default:
@@ -35,19 +40,43 @@ function Seite({ email, admin, abgemeldet }: { email: string; admin: boolean; ab
   }
 }
 
-function Leiste() {
+/** Oben Marke und Avatar, unten die Leiste mit dem Plus in der Mitte. */
+function Rahmen({ email }: { email: string }) {
   const pfad = usePfad();
-  const punkt = (href: string, text: string) => (
-    <Link href={href} aria-current={pfad === href ? 'page' : undefined}>
-      {text}
-    </Link>
-  );
+  const beiAusloesern = pfad.startsWith('/ausloeser');
+  // Formulare und Detailseiten haben auf dem Handy ihre eigene Kopfzeile.
+  const art = pfad === '/neu' || pfad.endsWith('/bearbeiten') ? 'formularseite' : pfad.startsWith('/gegenstand/') ? 'detailseite' : '';
   return (
-    <nav className="leiste">
-      {punkt('/', 'Übersicht')}
-      {punkt('/ausloeser', 'Auslöser')}
-      {punkt('/konto', 'Konto')}
-    </nav>
+    <div className={`rahmen ${art}`}>
+      <header className="oben">
+        <Link href="/" className="marke">
+          <span className="symbol">
+            <Tag aria-hidden size={18} />
+          </span>
+          Follow
+        </Link>
+        <Link href="/konto" className="avatar" aria-label="Konto" aria-current={pfad === '/konto' ? 'page' : undefined}>
+          {email.charAt(0).toUpperCase()}
+        </Link>
+      </header>
+      <nav className="leiste">
+        <Link href="/" aria-current={pfad === '/' ? 'page' : undefined}>
+          <LayoutGrid aria-hidden size={22} />
+          Übersicht
+        </Link>
+        <Link
+          href={beiAusloesern ? '/ausloeser/neu' : '/neu'}
+          className="plus"
+          aria-label={beiAusloesern ? 'Neuer Auslöser' : 'Neuer Gegenstand'}
+        >
+          <Plus aria-hidden size={26} />
+        </Link>
+        <Link href="/ausloeser" aria-current={beiAusloesern ? 'page' : undefined}>
+          <Zap aria-hidden size={22} />
+          Auslöser
+        </Link>
+      </nav>
+    </div>
   );
 }
 
@@ -64,8 +93,8 @@ export function App() {
   if (!stand.eingerichtet) return <Einrichten fertig={neuLaden} />;
   return (
     <MeldungBereich>
+      <Rahmen email={stand.email ?? ''} />
       <Seite email={stand.email ?? ''} admin={stand.admin} abgemeldet={neuLaden} />
-      <Leiste />
     </MeldungBereich>
   );
 }

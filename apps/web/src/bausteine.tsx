@@ -10,6 +10,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { ApiFehler, type Anteil } from './api.ts';
 import { kostenText } from './format.ts';
 
@@ -96,6 +97,58 @@ export function MeldungBereich({ children }: { children: ReactNode }) {
         </div>
       )}
     </MeldungKontext>
+  );
+}
+
+/** Weiße Karte mit getönter Kopfzeile: Symbol, Titel, Aktion. */
+export function Karte({
+  symbol: Symbol,
+  titel,
+  hinweis,
+  aktion,
+  children,
+}: {
+  symbol: LucideIcon;
+  titel: string;
+  hinweis?: string;
+  aktion?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="karte">
+      <header>
+        <span className="symbol">
+          <Symbol aria-hidden size={18} />
+        </span>
+        <h2>{titel}</h2>
+        {aktion}
+        {hinweis && <small>{hinweis}</small>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** Umschalter als Pillen. */
+export function Auswahl<T extends string>({
+  titel,
+  werte,
+  wert: gewaehlt,
+  waehle,
+}: {
+  titel: string;
+  werte: Record<T, string>;
+  wert: T;
+  waehle: (wert: T) => void;
+}) {
+  return (
+    <div className="auswahl" role="group" aria-label={titel}>
+      {(Object.entries(werte) as [T, string][]).map(([w, text]) => (
+        <button key={w} type="button" aria-pressed={w === gewaehlt} onClick={() => waehle(w)}>
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

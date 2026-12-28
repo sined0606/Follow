@@ -1,6 +1,7 @@
+import { ArrowLeft, Pencil, StickyNote } from 'lucide-react';
 import { useState } from 'react';
 import { api, type Details, type Kosten } from '../api.ts';
-import { Fenster, Formular, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
+import { Auswahl, Fenster, Formular, Karte, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
 import { datumText, euro, heute, kostenText } from '../format.ts';
 import { gehe, Link } from '../router.tsx';
 import { Ausleihen, Zurueckbekommen } from './DetailAusleihen.tsx';
@@ -13,6 +14,8 @@ export interface AbschnittProps {
   d: Details;
   neuLaden: () => Promise<void>;
 }
+
+const BEREICHE = { ueberblick: 'Überblick', verlauf: 'Verlauf', dokumente: 'Dokumente' };
 
 function Heute({ d, neuLaden }: AbschnittProps) {
   const { versuche } = useMelder();
@@ -81,6 +84,7 @@ function Kennzahlen({ d: { kennzahlen: k, gegenstand: g } }: { d: Details }) {
 
 export function Detail({ id }: { id: string }) {
   const { daten: d, fehler, neuLaden } = useLaden(() => api.details(id));
+  const [bereich, setBereich] = useState<keyof typeof BEREICHE>('ueberblick');
   const [loeschen, setLoeschen] = useState(false);
   if (!d) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
   const { gegenstand: g } = d;
@@ -93,28 +97,40 @@ export function Detail({ id }: { id: string }) {
   ].filter(Boolean);
 
   return (
-    <main className="detail">
+    <main className="detail schmal">
       <nav className="kopf">
-        <Link href="/">Zurück</Link>
-        <Link href={`/gegenstand/${g.id}/bearbeiten`}>Bearbeiten</Link>
+        <Link href="/" className="rund" aria-label="Zurück">
+          <ArrowLeft aria-hidden size={20} />
+        </Link>
+        <Auswahl titel="Bereich" werte={BEREICHE} wert={bereich} waehle={setBereich} />
+        <Link href={`/gegenstand/${g.id}/bearbeiten`} className="rund" aria-label="Bearbeiten">
+          <Pencil aria-hidden size={18} />
+        </Link>
       </nav>
       <h1>{g.name}</h1>
       <p className="info">{info.join(' · ')}</p>
-      <Kennzahlen d={d} />
-      <Heute d={d} neuLaden={neuLaden} />
-      {g.notiz && (
-        <section>
-          <h2>Notiz</h2>
-          <p className="notiz">{g.notiz}</p>
-        </section>
+      {bereich === 'ueberblick' && (
+        <>
+          <Kennzahlen d={d} />
+          <Heute d={d} neuLaden={neuLaden} />
+          {g.notiz && (
+            <Karte symbol={StickyNote} titel="Notiz">
+              <p className="notiz">{g.notiz}</p>
+            </Karte>
+          )}
+          <Nutzungen d={d} neuLaden={neuLaden} />
+          <button type="button" className="still gefahr" onClick={() => setLoeschen(true)}>
+            Gegenstand löschen
+          </button>
+        </>
       )}
-      <Nutzungen d={d} neuLaden={neuLaden} />
-      <Verlauf d={d} neuLaden={neuLaden} />
-      <Dokumente d={d} neuLaden={neuLaden} />
-      <Ausleihen d={d} neuLaden={neuLaden} />
-      <button type="button" className="still gefahr" onClick={() => setLoeschen(true)}>
-        Gegenstand löschen
-      </button>
+      {bereich === 'verlauf' && (
+        <>
+          <Verlauf d={d} neuLaden={neuLaden} />
+          <Ausleihen d={d} neuLaden={neuLaden} />
+        </>
+      )}
+      {bereich === 'dokumente' && <Dokumente d={d} neuLaden={neuLaden} />}
       {loeschen && (
         <Fenster titel={`${g.name} löschen?`} schliessen={() => setLoeschen(false)}>
           <p>Nutzungen, Verlauf und Dokumente werden mit gelöscht. Das lässt sich nicht rückgängig machen.</p>

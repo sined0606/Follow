@@ -1,6 +1,7 @@
+import { Handshake } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api.ts';
-import { Feld, Fenster, Formular, useMelder, wert } from '../bausteine.tsx';
+import { Feld, Fenster, Formular, Karte, useMelder, wert } from '../bausteine.tsx';
 import { datumText, heute } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
 
@@ -40,15 +41,11 @@ export function Ausleihen({ d, neuLaden }: AbschnittProps) {
   if (!kannVerleihen && ausleihen.length === 0) return null;
 
   return (
-    <section>
-      <header>
-        <h2>Ausgeliehen</h2>
-        {kannVerleihen && (
+    <Karte symbol={Handshake} titel="Ausgeliehen" aktion={kannVerleihen && (
           <button type="button" className="still" onClick={() => setOffen(true)}>
             Verleihen
           </button>
-        )}
-      </header>
+        )}>
       {ausleihen.length === 0 && <p className="leer">Noch nie verliehen</p>}
       <ul className="eintraege">
         {ausleihen.map((a) => (
@@ -80,6 +77,6 @@ export function Ausleihen({ d, neuLaden }: AbschnittProps) {
           </Formular>
         </Fenster>
       )}
-    </section>
+    </Karte>
   );
 }

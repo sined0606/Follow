@@ -1,6 +1,7 @@
+import { CalendarCheck } from 'lucide-react';
 import { useState } from 'react';
 import { api, type Nutzung } from '../api.ts';
-import { Feld, Fenster, Formular, Ladezustand, useLaden, useMelder, wert } from '../bausteine.tsx';
+import { Feld, Fenster, Formular, Karte, Ladezustand, useLaden, useMelder, wert } from '../bausteine.tsx';
 import { datumText, heute } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
 
@@ -44,13 +45,9 @@ export function Nutzungen({ d, neuLaden }: AbschnittProps) {
   };
 
   return (
-    <section>
-      <header>
-        <h2>Nutzungen</h2>
-        <button type="button" className="still" onClick={() => setOffen('nachtragen')}>
+    <Karte symbol={CalendarCheck} titel="Nutzungen" aktion={<button type="button" className="still" onClick={() => setOffen('nachtragen')}>
           Nachtragen
-        </button>
-      </header>
+        </button>}>
       {nutzungen.length === 0 && <p className="leer">Noch keine Nutzung</p>}
       <ul className="eintraege">
         {nutzungen.slice(0, alle ? undefined : KURZ).map((n) => (
@@ -95,6 +92,6 @@ export function Nutzungen({ d, neuLaden }: AbschnittProps) {
           <Umbuchen nutzung={offen} fertig={fertig} />
         </Fenster>
       )}
-    </section>
+    </Karte>
   );
 }

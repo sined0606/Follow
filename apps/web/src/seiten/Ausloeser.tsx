@@ -1,6 +1,8 @@
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { api, type AusloeserEintrag, type Gegenstand } from '../api.ts';
 import { Feld, Fenster, Formular, Ladezustand, useLaden, useMelder, wert } from '../bausteine.tsx';
+import { gehe } from '../router.tsx';
 
 function Bearbeiten({ eintrag, gegenstaende, fertig }: { eintrag: AusloeserEintrag | null; gegenstaende: Gegenstand[]; fertig: () => Promise<void> }) {
   const { versuche } = useMelder();
@@ -42,14 +44,19 @@ function Bearbeiten({ eintrag, gegenstaende, fertig }: { eintrag: AusloeserEintr
   );
 }
 
-export function AusloeserSeite() {
+/** „neu“ kommt vom Plus in der Leiste. */
+export function AusloeserSeite({ neu = false }: { neu?: boolean }) {
   const { daten, fehler, neuLaden } = useLaden(async () => {
     const [ausloeser, uebersicht] = await Promise.all([api.ausloeser(), api.uebersicht()]);
     return { ausloeser, alle: uebersicht.map((u) => u.gegenstand) };
   });
-  const [offen, setOffen] = useState<AusloeserEintrag | 'neu' | null>(null);
+  const [offen, setOffen] = useState<AusloeserEintrag | null>(null);
   if (!daten) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
   const { ausloeser, alle } = daten;
+  const schliessen = () => {
+    setOffen(null);
+    if (neu) gehe('/ausloeser', { ersetzen: true });
+  };
   const namen = (ids: string[]) =>
     alle.filter((g) => ids.includes(g.id)).map((g) => g.name).join(', ') || 'noch nichts zugeordnet';
 
@@ -57,9 +64,6 @@ export function AusloeserSeite() {
     <main>
       <header className="kopf">
         <h1>Auslöser</h1>
-        <button type="button" className="neu" onClick={() => setOffen('neu')}>
-          Neu
-        </button>
       </header>
       {ausloeser.length === 0 && (
         <p className="info">Ein Tipp auf „Wandern“ zählt Schuhe, Hose und Rucksack auf einmal. Lege fest, was zusammengehört.</p>
@@ -72,17 +76,18 @@ export function AusloeserSeite() {
                 <strong>{a.ausloeser.name}</strong>
                 <small>{namen(a.gegenstandIds)}</small>
               </span>
+              <ChevronRight aria-hidden size={18} />
             </button>
           </li>
         ))}
       </ul>
-      {offen && (
-        <Fenster titel={offen === 'neu' ? 'Neuer Auslöser' : 'Auslöser bearbeiten'} schliessen={() => setOffen(null)}>
+      {(neu || offen) && (
+        <Fenster titel={neu ? 'Neuer Auslöser' : 'Auslöser bearbeiten'} schliessen={schliessen}>
           <Bearbeiten
-            eintrag={offen === 'neu' ? null : offen}
+            eintrag={neu ? null : offen}
             gegenstaende={alle.filter((g) => g.status === 'aktiv')}
             fertig={async () => {
-              setOffen(null);
+              schliessen();
               await neuLaden();
             }}
           />

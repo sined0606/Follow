@@ -11,7 +11,7 @@ export default defineConfig({
       injectRegister: 'script-defer',
       workbox: {
         // Nur die App-Hülle. Bewusst kein runtimeCaching: /api wird nie gespeichert.
-        globPatterns: ['**/*.{html,js,css,svg,png}'],
+        globPatterns: ['**/*.{html,js,css,svg,png,woff2}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/gesund/],
         cleanupOutdatedCaches: true,

@@ -1,6 +1,7 @@
+import { Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { api, VERLAUFSARTEN, type VerlaufDaten, type Verlaufseintrag } from '../api.ts';
-import { Feld, Fenster, Formular, useMelder, wert } from '../bausteine.tsx';
+import { Feld, Fenster, Formular, Karte, useMelder, wert } from '../bausteine.tsx';
 import { centAlsEingabe, datumText, euro, heute } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
 import { betragOderLeer } from './GegenstandFormular.tsx';
@@ -26,13 +27,9 @@ export function Verlauf({ d, neuLaden }: AbschnittProps) {
   }
 
   return (
-    <section>
-      <header>
-        <h2>Pflege und Folgekosten</h2>
-        <button type="button" className="still" onClick={() => setOffen('neu')}>
+    <Karte symbol={Wrench} titel="Pflege und Folgekosten" aktion={<button type="button" className="still" onClick={() => setOffen('neu')}>
           Hinzufügen
-        </button>
-      </header>
+        </button>}>
       {d.verlauf.length === 0 && <p className="leer">Noch keine Einträge</p>}
       <ul className="eintraege">
         {d.verlauf.map((e) => (
@@ -75,6 +72,6 @@ export function Verlauf({ d, neuLaden }: AbschnittProps) {
           )}
         </Fenster>
       )}
-    </section>
+    </Karte>
   );
 }
