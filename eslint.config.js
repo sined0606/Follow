@@ -17,6 +17,11 @@ export default tseslint.config(
     },
   },
   {
+    // Der In-Memory-Speicher erfüllt asynchrone Ports, ohne selbst zu warten.
+    files: ['packages/core/src/testing/**/*.ts'],
+    rules: { '@typescript-eslint/require-await': 'off' },
+  },
+  {
     // Ports and Adapters: Abhängigkeiten zeigen immer nach innen zum Kern.
     files: ['packages/**/src/**/*.{ts,tsx}', 'apps/**/src/**/*.{ts,tsx}'],
     plugins: { boundaries },
