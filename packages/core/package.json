@@ -1,0 +1,11 @@
+{
+  "name": "@follow/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./testing": { "types": "./dist/testing/index.d.ts", "default": "./dist/testing/index.js" }
+  },
+  "dependencies": { "temporal-polyfill": "1.0.9" }
+}

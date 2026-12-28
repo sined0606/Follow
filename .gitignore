@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-test/
+*.tsbuildinfo
+coverage/
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
