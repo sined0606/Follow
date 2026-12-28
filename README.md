@@ -13,36 +13,30 @@ Follow zeigt, was teure Dinge wirklich kosten: pro Tag im Besitz und pro Nutzung
 
 Du brauchst Docker mit Compose und eine Adresse mit HTTPS. Ohne HTTPS funktionieren weder Anmeldung noch Installation auf dem Handy.
 
-1. Quelltext holen und darin den Backup-Ordner anlegen. Follow läuft mit der Nutzer-ID 1000, ihr muss der Ordner gehören:
+1. [`compose.yaml`](compose.yaml) in einen leeren Ordner legen und dort den Backup-Ordner anlegen. Follow läuft mit der Nutzer-ID 1000, ihr muss der Ordner gehören:
 
    ```sh
-   git clone https://github.com/sined0606/Follow.git && cd Follow
+   curl -O https://raw.githubusercontent.com/sined0606/Follow/main/compose.yaml
    mkdir backup && sudo chown 1000:1000 backup
    ```
 
-2. Image bauen:
+2. Schlüsselpaar für die Backups erzeugen. Den geheimen Schlüssel **nicht auf dem Server** aufbewahren, z. B. im Passwortmanager:
 
    ```sh
-   docker build -t follow .
+   docker run --rm ghcr.io/sined0606/follow backup key
    ```
 
-3. Schlüsselpaar für die Backups erzeugen. Den geheimen Schlüssel **nicht auf dem Server** aufbewahren, z. B. im Passwortmanager:
-
-   ```sh
-   docker run --rm follow backup key
-   ```
-
-4. Datei `.env` neben `compose.yaml` anlegen:
+3. Datei `.env` neben `compose.yaml` anlegen:
 
    ```sh
    FOLLOW_URL=https://follow.example.org
    # Zufallswert aus: openssl rand -base64 32
    FOLLOW_GEHEIMNIS=
-   # Der öffentliche Schlüssel aus Schritt 3, beginnt mit age1
+   # Der öffentliche Schlüssel aus Schritt 2, beginnt mit age1
    FOLLOW_BACKUP_SCHLUESSEL=
    ```
 
-5. Starten und das erste Konto anlegen. Es wird automatisch Admin:
+4. Starten und das erste Konto anlegen. Es wird automatisch Admin:
 
    ```sh
    docker compose up -d
@@ -107,10 +101,11 @@ Probier das einmal aus, bevor du es brauchst.
 
 ```sh
 docker compose exec follow follow backup now
-git pull
-docker build -t follow .
+docker compose pull
 docker compose up -d
 ```
+
+Das Beispiel nimmt immer die neueste Version. Eine feste stellst du in `.env` ein, z. B. `FOLLOW_IMAGE=ghcr.io/sined0606/follow:0.1.0`.
 
 Neue Versionen passen die Datenbank beim Start an. Zurück zu einer älteren Version geht nur mit einem Backup.
 
@@ -166,11 +161,13 @@ pnpm start              # http://localhost:3000
 pnpm test && pnpm lint && pnpm typecheck
 ```
 
-Image für x86 und ARM bauen und veröffentlichen:
+Eigenes Image bauen und verwenden:
 
 ```sh
-docker buildx build --platform linux/amd64,linux/arm64 -t <registry>/follow:<version> --push .
+docker build -t follow .    # dann FOLLOW_IMAGE=follow in .env
 ```
+
+Ein Tag wie `v1.2.3` löst auf GitHub alle Prüfungen aus und veröffentlicht danach das Image für x86 und ARM.
 
 ## Lizenz
 

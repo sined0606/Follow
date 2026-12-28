@@ -1,7 +1,7 @@
 # Einstellungen stehen in der Datei .env daneben, siehe README.
 services:
   follow:
-    image: ${FOLLOW_IMAGE:-follow:latest}
+    image: ${FOLLOW_IMAGE:-ghcr.io/sined0606/follow:latest}
     restart: unless-stopped
     # Nur auf dem Server selbst erreichbar. Nach außen geht es über den Tunnel.
     ports:

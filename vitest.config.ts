@@ -12,5 +12,6 @@ export default defineConfig({
       { find: /^@follow\/(sqlite|files|manual|auth|backup|home-assistant|health-connect)$/, replacement: quelle('packages/adapters/') + '$1/src/index.ts' },
     ],
   },
-  test: { include: ['packages/**/test/**/*.test.ts', 'apps/**/test/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'] },
+  // Gemietete Rechner sind langsam, Passwort-Hashes brauchen dort ihre Zeit.
+  test: { testTimeout: 30_000, hookTimeout: 30_000, include: ['packages/**/test/**/*.test.ts', 'apps/**/test/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'] },
 });

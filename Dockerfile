@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile \
   && pnpm exec tsc -b apps/server \
   && pnpm --filter @follow/web build \
   && pnpm --filter @follow/server deploy --prod --legacy /app/server \
-  && mkdir -p /app/web && cp -r apps/web/dist /app/web/dist
+  && mkdir -p /app/web /leer && cp -r apps/web/dist /app/web/dist
 
 FROM node:24-trixie-slim
 LABEL org.opencontainers.image.source=https://github.com/sined0606/Follow \
@@ -22,7 +22,8 @@ ENV NODE_ENV=production \
 COPY --from=bau /app /app
 COPY LICENSE /app/
 COPY --chmod=755 docker/follow /usr/local/bin/follow
-RUN mkdir /data && chown node:node /data
+# Ohne RUN, damit sich das ARM-Image auch auf x86 bauen lässt.
+COPY --from=bau --chown=node:node /leer /data
 USER node
 EXPOSE 3000
 VOLUME /data
