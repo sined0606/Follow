@@ -56,6 +56,12 @@
       "path": "packages/adapters/health-connect/tsconfig.test.json"
     },
     {
+      "path": "packages/adapters/backup"
+    },
+    {
+      "path": "packages/adapters/backup/tsconfig.test.json"
+    },
+    {
       "path": "tsconfig.werkzeuge.json"
     }
   ]

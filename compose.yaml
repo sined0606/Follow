@@ -1,0 +1,37 @@
+# Einstellungen stehen in der Datei .env daneben, siehe README.
+services:
+  follow:
+    image: ${FOLLOW_IMAGE:-follow:latest}
+    restart: unless-stopped
+    # Nur auf dem Server selbst erreichbar. Nach außen geht es über den Tunnel.
+    ports:
+      - '127.0.0.1:${FOLLOW_PORT_HOST:-3000}:3000'
+    environment:
+      FOLLOW_URL: ${FOLLOW_URL:?fehlt in .env}
+      FOLLOW_GEHEIMNIS: ${FOLLOW_GEHEIMNIS:?fehlt in .env}
+      FOLLOW_SITZUNG_TAGE: ${FOLLOW_SITZUNG_TAGE:-30}
+      FOLLOW_BACKUP_SCHLUESSEL: ${FOLLOW_BACKUP_SCHLUESSEL:-}
+      FOLLOW_BACKUP_ANZAHL: ${FOLLOW_BACKUP_ANZAHL:-14}
+      # Alles, was über das Netz unten kommt, ist der Tunnel. Nur ihm glaubt Follow die IP der Besucher.
+      FOLLOW_PROXY: ${FOLLOW_PROXY:-172.30.30.0/24}
+    volumes:
+      - follow-daten:/data
+      - ./backup:/backup
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 1m
+
+volumes:
+  follow-daten:
+
+networks:
+  default:
+    name: follow
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24

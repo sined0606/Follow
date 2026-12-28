@@ -1,0 +1,9 @@
+#!/bin/sh
+# Einstieg des Images: ohne Befehl startet der Server.
+set -e
+case "${1:-start}" in
+  start) exec node /app/server/dist/main.js ;;
+  user) shift; exec node /app/server/dist/konto-cli.js "$@" ;;
+  backup) shift; exec node /app/server/dist/backup-cli.js "$@" ;;
+  *) echo "Befehle: follow start | follow user … | follow backup …" >&2; exit 1 ;;
+esac

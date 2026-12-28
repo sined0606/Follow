@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -10,6 +13,7 @@
     }
   },
   "dependencies": {
+    "@follow/backup": "workspace:*",
     "@follow/core": "workspace:*",
     "@follow/sqlite": "workspace:*",
     "@follow/files": "workspace:*",

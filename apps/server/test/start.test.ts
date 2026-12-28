@@ -1,9 +1,11 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { cookieGlas, totpCode } from '../../../packages/adapters/auth/test/totp.ts';
+import { neuesSchluesselpaar } from '@follow/backup';
+import { fuehreBackupbefehlAus } from '../src/backup.ts';
 import { fuehreKontobefehlAus } from '../src/konto.ts';
 import { liesKonfiguration, type Konfiguration } from '../src/konfiguration.ts';
 import { starte, type LaufenderServer } from '../src/start.ts';
@@ -16,6 +18,7 @@ let ordner = '';
 let konfiguration: Konfiguration;
 let server: LaufenderServer;
 let protokoll = '';
+const paar = await neuesSchluesselpaar();
 
 const strom = () =>
   new Writable({
@@ -231,6 +234,68 @@ describe('Personen verwalten', () => {
   });
 });
 
+test('lauscht auf der eingestellten Adresse', async () => {
+  // Reserviert für Beispiele, die Adresse hat kein Rechner.
+  await expect(starte({ ...konfiguration, host: '192.0.2.1' })).rejects.toThrow('192.0.2.1');
+});
+
+describe('Backup', () => {
+  const mitBackup = async () => {
+    const zielordner = path.join(ordner, 'backup');
+    await mkdir(zielordner);
+    return { ...konfiguration, backup: { schluessel: paar.oeffentlich, zielordner, anzahl: 14 } };
+  };
+  const befehl = async (k: Konfiguration, ...teile: string[]) => {
+    const meldungen: string[] = [];
+    await fuehreBackupbefehlAus(teile, () => k, {
+      frage: () => Promise.resolve(paar.geheim),
+      melde: (text) => meldungen.push(text),
+    });
+    return meldungen.join('\n');
+  };
+
+  test('der Server sichert beim Start, danach lässt sich alles zurückholen', async () => {
+    await (await angemeldet()).rufe('POST', '/ausloeser', { name: 'Wandern' });
+    await server.stoppe();
+    const k = await mitBackup();
+    server = await starte(k, { stream: strom() });
+    await server.stoppe();
+    const [datei = ''] = await readdir(k.backup.zielordner);
+    expect(datei).toMatch(/^follow-.*\.age$/);
+    expect(protokoll).toContain('Backup geschrieben');
+
+    await expect(befehl(k, 'restore', path.join(k.backup.zielordner, datei))).rejects.toThrow('schon Daten');
+    await rm(k.datenordner, { recursive: true });
+    expect(await befehl(k, 'restore', path.join(k.backup.zielordner, datei))).toContain('wiederhergestellt');
+    server = await starte(konfiguration);
+    const b = browser();
+    expect((await b.rufe('POST', '/anmeldung', { email: EMAIL, passwort: PASSWORT })).json()).toEqual({ naechsterSchritt: 'code' });
+  });
+
+  test('Befehl „now“ sichert sofort, „key“ braucht keine Einstellungen', async () => {
+    const k = await mitBackup();
+    expect(await befehl(k, 'now')).toContain('follow-');
+    expect(await readdir(k.backup.zielordner)).toHaveLength(1);
+    await expect(befehl(konfiguration, 'now')).rejects.toThrow('FOLLOW_BACKUP_SCHLUESSEL');
+    await expect(befehl(k, 'restore')).rejects.toThrow('pnpm backup restore <datei>');
+    const ohne: string[] = [];
+    await fuehreBackupbefehlAus(['key'], () => { throw new Error('nicht gelesen'); }, { frage: () => Promise.reject(new Error()), melde: (t) => ohne.push(t) });
+    expect(ohne.join()).toMatch(/AGE-SECRET-KEY-1[\s\S]*age1/);
+  });
+
+  test('ein fehlgeschlagenes Backup steht im Protokoll, der Server läuft weiter', async () => {
+    await server.stoppe();
+    const zielordner = path.join(ordner, 'fehlt');
+    server = await starte({ ...konfiguration, backup: { schluessel: paar.oeffentlich, zielordner, anzahl: 14 } }, { stream: strom() });
+    await expect.poll(() => protokoll).toContain('Backup fehlgeschlagen');
+    expect((await browser().rufe('GET', '/anmeldung')).status).toBe(200);
+  });
+
+  test('ohne Schlüssel warnt der Server', () => {
+    expect(protokoll).toContain('Kein Backup eingerichtet');
+  });
+});
+
 test('Daten, Dokumente und Sitzung überleben einen Neustart', async () => {
   const { rufe } = await angemeldet();
   const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -287,8 +352,10 @@ describe('Konfiguration', () => {
   test('Vorgaben: 30 Tage angemeldet, nur lokal', () => {
     expect(liesKonfiguration(GEHEIMNIS)).toEqual({
       datenordner: 'data',
+      host: '127.0.0.1',
       port: 3000,
       vertrauteProxys: [],
+      backup: null,
       login: {
         datei: path.join('data', 'login.db'),
         adresse: 'http://localhost:3000',
@@ -304,12 +371,25 @@ describe('Konfiguration', () => {
     expect(k.vertrauteProxys).toEqual(['10.0.0.2', '172.18.0.0/16']);
   });
 
+  test('Backup und Adresse im Container', () => {
+    const k = liesKonfiguration({ ...GEHEIMNIS, FOLLOW_HOST: '0.0.0.0', FOLLOW_BACKUP_SCHLUESSEL: paar.oeffentlich, FOLLOW_BACKUP_ORDNER: '/backup' });
+    expect(k.host).toBe('0.0.0.0');
+    expect(k.backup).toEqual({ schluessel: paar.oeffentlich, zielordner: '/backup', anzahl: 14 });
+  });
+
+  test('der geheime Backup-Schlüssel wird abgelehnt und nicht wiederholt', () => {
+    const lies = () => liesKonfiguration({ ...GEHEIMNIS, FOLLOW_BACKUP_SCHLUESSEL: paar.geheim });
+    expect(lies).toThrow('age1');
+    expect(lies).toThrow(expect.objectContaining({ message: expect.not.stringContaining(paar.geheim) as string }) as Error);
+  });
+
   test.each([
     ['fehlendes Geheimnis', {}, 'FOLLOW_GEHEIMNIS'],
     ['kurzes Geheimnis', { FOLLOW_GEHEIMNIS: 'kurz' }, 'FOLLOW_GEHEIMNIS'],
     ['0 Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '0' }, 'FOLLOW_SITZUNG_TAGE'],
     ['halbe Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '1.5' }, 'FOLLOW_SITZUNG_TAGE'],
     ['über 365 Tage', { ...GEHEIMNIS, FOLLOW_SITZUNG_TAGE: '366' }, 'FOLLOW_SITZUNG_TAGE'],
+    ['kein einziges Backup behalten', { ...GEHEIMNIS, FOLLOW_BACKUP_ANZAHL: '0' }, 'FOLLOW_BACKUP_ANZAHL'],
     ['Port ist keine Zahl', { ...GEHEIMNIS, FOLLOW_PORT: 'abc' }, 'FOLLOW_PORT'],
     ['http ohne localhost', { ...GEHEIMNIS, FOLLOW_URL: 'http://follow.example' }, 'https'],
     ['Adresse mit Pfad', { ...GEHEIMNIS, FOLLOW_URL: 'https://x.example/follow' }, 'FOLLOW_URL'],

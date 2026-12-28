@@ -1,0 +1,27 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-test",
+    "types": [
+      "node"
+    ],
+    "rewriteRelativeImportExtensions": false,
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true
+  },
+  "include": [
+    "test"
+  ],
+  "references": [
+    {
+      "path": "."
+    },
+    {
+      "path": "../../../packages/core"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.test.json"
+    }
+  ]
+}

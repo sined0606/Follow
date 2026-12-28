@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { AUFRUF } from './eingabe.ts';
 import { oeffneLogin, type LoginEinstellungen } from '@follow/auth';
 
 export interface Konsole {
@@ -10,11 +11,11 @@ export interface Konsole {
 const BEFEHLE = ['add', 'password', 'reset-2fa', 'make-admin', 'remove-admin'];
 
 const HILFE = `Befehle:
-  pnpm user add <email> <name>     neues Konto, das erste wird Admin
-  pnpm user password <email>       Passwort neu setzen
-  pnpm user reset-2fa <email>      zweiten Faktor neu einrichten lassen
-  pnpm user make-admin <email>     zum Admin machen
-  pnpm user remove-admin <email>   Adminrechte entziehen`;
+  ${AUFRUF} user add <email> <name>     neues Konto, das erste wird Admin
+  ${AUFRUF} user password <email>       Passwort neu setzen
+  ${AUFRUF} user reset-2fa <email>      zweiten Faktor neu einrichten lassen
+  ${AUFRUF} user make-admin <email>     zum Admin machen
+  ${AUFRUF} user remove-admin <email>   Adminrechte entziehen`;
 
 /** Konten verwalten, auch bei laufendem Server. */
 export async function fuehreKontobefehlAus(

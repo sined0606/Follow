@@ -25,6 +25,9 @@
     },
     {
       "path": "../../packages/adapters/auth"
+    },
+    {
+      "path": "../../packages/adapters/backup"
     }
   ]
 }

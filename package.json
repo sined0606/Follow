@@ -10,6 +10,7 @@
     "build": "tsc -b && pnpm --filter @follow/web build",
     "start": "node --env-file-if-exists=.env apps/server/dist/main.js",
     "user": "node --env-file-if-exists=.env apps/server/dist/konto-cli.js",
+    "backup": "node --env-file-if-exists=.env apps/server/dist/backup-cli.js",
     "test": "vitest run",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b"

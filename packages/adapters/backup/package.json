@@ -1,0 +1,24 @@
+{
+  "name": "@follow/backup",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@follow/core": "workspace:*",
+    "age-encryption": "0.3.1",
+    "better-sqlite3": "13.2.0",
+    "tar": "8.1.12"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0"
+  }
+}

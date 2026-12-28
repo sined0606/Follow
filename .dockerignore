@@ -1,0 +1,18 @@
+# Nur was der Bau braucht. Daten und Geheimnisse kommen nie ins Image.
+*
+!apps
+!packages
+!docker/follow
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+**/node_modules
+**/dist
+**/dist-test
+**/test
+**/*.tsbuildinfo
+**/.env*
+**/*.db*
+**/data
+**/backup/*.age

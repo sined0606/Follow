@@ -35,5 +35,7 @@ export default defineConfig({
       },
     }),
   ],
+  // Lizenztexte der eingebauten Pakete gehören zur ausgelieferten App.
+  build: { license: { fileName: 'lizenzen.md' } },
   server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
 });
