@@ -1,0 +1,285 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { App } from '../src/App.tsx';
+import { heute } from '../src/format.ts';
+
+type Antwort = [status: number, daten?: unknown];
+type Route = (body: unknown) => Antwort;
+
+let routen: Record<string, Route>;
+let anfragen: string[];
+
+/** Ersetzt nur das Netz. Alles andere ist die echte App. */
+beforeEach(() => {
+  anfragen = [];
+  routen = { 'GET /anmeldung': () => [200, { angemeldet: true, eingerichtet: true, email: 'a@x.org', sso: null }] };
+  vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
+    const name = `${init.method ?? 'GET'} ${url.replace('/api', '')}`;
+    anfragen.push(name);
+    const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+    const [status, daten] = routen[name]?.(body) ?? [404, { fehler: `Keine Route ${name}` }];
+    return Promise.resolve(new Response(daten === undefined ? null : JSON.stringify(daten), { status }));
+  });
+  history.replaceState(null, '', '/');
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const SCHUHE = {
+  id: 'g1', name: 'Wanderschuhe', kategorie: 'Wandern', kaufpreisCent: 200_00, kaufdatum: '2026-01-01',
+  restwertCent: null, status: 'aktiv', enddatum: null, verkaufspreisCent: null, notiz: '',
+};
+function details(nutzungstage: number, mehr: object = {}) {
+  const kosten = {
+    gesamtCent: 200_00,
+    proBesitztag: { cent: 200_00, tage: 100 },
+    proNutzungstag: nutzungstage === 0 ? null : { cent: 200_00, tage: nutzungstage },
+  };
+  return {
+    gegenstand: SCHUHE,
+    kennzahlen: { besitztage: 100, nutzungstage, einfach: kosten, echt: kosten },
+    verliehenAn: null, nutzungen: [], verlauf: [], ausleihen: [], dokumente: [], ...mehr,
+  };
+}
+const NUTZUNG = {
+  id: 'n1', gegenstandId: 'g1', datum: heute(), herkunft: 'hand',
+  ausloesungId: null, zuordnungId: null, korrigiert: false, entfernt: false,
+};
+
+describe('Übersicht', () => {
+  test('zeigt Gegenstände, „noch nicht genutzt“ und wer ausgeliehen hat', async () => {
+    routen['GET /gegenstaende'] = () => [200, [details(0, { verliehenAn: 'Max' })]];
+    routen['GET /ausloeser'] = () => [200, []];
+    render(<App />);
+    expect(await screen.findByText('Wanderschuhe')).toBeTruthy();
+    expect(screen.getByText('noch nicht genutzt')).toBeTruthy();
+    expect(screen.getByText(/ausgeliehen an Max/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /pro Tag/i }));
+    expect(screen.getByText(/2,00/)).toBeTruthy();
+  });
+
+  test('leere Übersicht führt zum Anlegen', async () => {
+    routen['GET /gegenstaende'] = () => [200, []];
+    routen['GET /ausloeser'] = () => [200, []];
+    render(<App />);
+    await userEvent.click(await screen.findByRole('link', { name: 'Ersten Gegenstand anlegen' }));
+    expect(location.pathname).toBe('/neu');
+  });
+
+  test('Auslöser-Knopf zählt einmal und lässt sich zurücknehmen', async () => {
+    routen['GET /gegenstaende'] = () => [200, [details(1)]];
+    routen['GET /ausloeser'] = () => [200, [{ ausloeser: { id: 'w', name: 'Wandern', archiviert: false }, gegenstandIds: ['g1'] }]];
+    const klicks: unknown[] = [];
+    routen['POST /ausloeser/w/ausloesen'] = (body) => {
+      klicks.push(body);
+      return [201, { ausloesungId: 'a1', nutzungen: [NUTZUNG], neu: true }];
+    };
+    routen['DELETE /ausloesungen/a1'] = () => [204];
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Wandern' }));
+    const meldung = await screen.findByRole('status');
+    expect(klicks).toEqual([{ klickId: expect.stringMatching(/^[0-9a-f-]{36}$/) as string }]);
+    await userEvent.click(within(meldung).getByRole('button', { name: 'Rückgängig' }));
+    await waitFor(() => expect(anfragen).toContain('DELETE /ausloesungen/a1'));
+  });
+});
+
+describe('Auslöser', () => {
+  test('Bearbeiten behält Zuordnungen, die nicht zur Auswahl stehen', async () => {
+    const verkauft = details(0, { gegenstand: { ...SCHUHE, id: 'g0', name: 'Alte Schuhe', status: 'verkauft' } });
+    routen['GET /gegenstaende'] = () => [200, [details(0), verkauft]];
+    routen['GET /ausloeser'] = () => [200, [{ ausloeser: { id: 'w', name: 'Wandern' }, gegenstandIds: ['g0'] }]];
+    let gesendet: unknown;
+    routen['PUT /ausloeser/w/gegenstaende'] = (body) => {
+      gesendet = body;
+      return [204];
+    };
+    history.replaceState(null, '', '/ausloeser');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /Wandern/ }));
+    expect(screen.queryByLabelText('Alte Schuhe')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Wanderschuhe'));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toEqual({ gegenstandIds: ['g0', 'g1'] }));
+    expect(anfragen).not.toContain('PATCH /ausloeser/w');
+  });
+});
+
+describe('Detailseite', () => {
+  test('„Heute benutzt“ zählt hoch, Rückgängig zählt zurück', async () => {
+    let benutzt = false;
+    routen['GET /gegenstaende/g1'] = () => [200, details(benutzt ? 1 : 0, { nutzungen: benutzt ? [NUTZUNG] : [] })];
+    routen['POST /gegenstaende/g1/heute-benutzt'] = () => {
+      benutzt = true;
+      return [201, { nutzung: NUTZUNG, neu: true }];
+    };
+    routen['DELETE /nutzungen/n1'] = () => {
+      benutzt = false;
+      return [204];
+    };
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Heute benutzt' }));
+    const zurueck = await screen.findByRole('button', { name: /Heute gezählt/ });
+    expect(screen.queryByText('noch nicht genutzt')).toBeNull();
+    await userEvent.click(zurueck);
+    expect(await screen.findByRole('button', { name: 'Heute benutzt' })).toBeTruthy();
+  });
+
+  test('zählt Nutzungstage und sagt das auch so', async () => {
+    routen['GET /gegenstaende/g1'] = () => [200, details(3)];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    expect(await screen.findByText('An 3 von 100 Tagen genutzt')).toBeTruthy();
+  });
+
+  test('scheitert eine Aktion, steht der Grund da', async () => {
+    routen['GET /gegenstaende/g1'] = () => [200, details(0)];
+    routen['POST /gegenstaende/g1/heute-benutzt'] = () => [409, { fehler: 'Gerade verliehen' }];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Heute benutzt' }));
+    expect((await screen.findByRole('status')).textContent).toContain('Gerade verliehen');
+  });
+
+  test('während der Ausleihe gibt es „Zurückbekommen“ statt „Heute benutzt“', async () => {
+    const leihe = { id: 'l1', gegenstandId: 'g1', anWen: 'Max', von: '2026-01-05', zurueckAm: null };
+    routen['GET /gegenstaende/g1'] = () => [200, details(0, { verliehenAn: 'Max', ausleihen: [leihe] })];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Zurückbekommen' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Heute benutzt' })).toBeNull();
+  });
+
+  test('Texte aus Daten werden nie als HTML ausgeführt', async () => {
+    const boese = '<img src=x onerror=alert(1)>';
+    routen['GET /gegenstaende/g1'] = () => [200, details(0, { gegenstand: { ...SCHUHE, name: boese, notiz: boese } })];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    expect((await screen.findAllByText(boese)).length).toBeGreaterThan(0);
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+});
+
+describe('Formular', () => {
+  test('legt an, mit Vorschlägen aus bisherigen Kategorien', async () => {
+    routen['GET /gegenstaende'] = () => [200, [details(0)]];
+    let gesendet: unknown;
+    routen['POST /gegenstaende'] = (body) => {
+      gesendet = body;
+      return [201, { ...SCHUHE, id: 'g2' }];
+    };
+    routen['GET /gegenstaende/g2'] = () => [200, details(0)];
+    history.replaceState(null, '', '/neu');
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Name'), 'Zelt');
+    await waitFor(() => expect(document.querySelector('datalist option[value="Wandern"]')).toBeTruthy());
+    await userEvent.type(screen.getByLabelText('Kategorie'), 'Camping');
+    await userEvent.type(screen.getByLabelText('Kaufpreis'), '349,90');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(location.pathname).toBe('/gegenstand/g2'));
+    expect(gesendet).toEqual({
+      name: 'Zelt', kategorie: 'Camping', kaufpreisCent: 349_90, kaufdatum: heute(),
+      restwertCent: null, status: 'aktiv', enddatum: null, verkaufspreisCent: null, notiz: '',
+    });
+  });
+
+  test('ungültiger Betrag wird erklärt und nicht gesendet', async () => {
+    routen['GET /gegenstaende'] = () => [200, []];
+    history.replaceState(null, '', '/neu');
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Name'), 'Zelt');
+    await userEvent.type(screen.getByLabelText('Kaufpreis'), 'viel');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Kaufpreis');
+    expect(anfragen).not.toContain('POST /gegenstaende');
+  });
+
+  test('Verkaufspreis erscheint nur bei „verkauft“', async () => {
+    routen['GET /gegenstaende'] = () => [200, []];
+    history.replaceState(null, '', '/neu');
+    render(<App />);
+    const status = await screen.findByLabelText('Status');
+    expect(screen.queryByLabelText('Verkaufspreis')).toBeNull();
+    await userEvent.selectOptions(status, 'verkauft');
+    expect(screen.getByLabelText('Verkaufspreis')).toBeTruthy();
+    await userEvent.selectOptions(status, 'verloren');
+    expect(screen.queryByLabelText('Verkaufspreis')).toBeNull();
+    expect(screen.getByLabelText('Letzter Tag')).toBeTruthy();
+  });
+});
+
+describe('Anmelden', () => {
+  test('Passwort, dann Code. SSO-Knopf fehlt ohne Anbieter', async () => {
+    let angemeldet = false;
+    routen['GET /anmeldung'] = () => [200, { angemeldet, eingerichtet: angemeldet, email: null, sso: null }];
+    routen['POST /anmeldung'] = () => [200, { naechsterSchritt: 'code' }];
+    routen['POST /anmeldung/code'] = () => {
+      angemeldet = true;
+      return [204];
+    };
+    routen['GET /gegenstaende'] = () => [200, []];
+    routen['GET /ausloeser'] = () => [200, []];
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('E-Mail'), 'a@x.org');
+    await userEvent.type(screen.getByLabelText('Passwort'), 'ein langes Passwort');
+    expect(screen.queryByText(/SSO/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    await userEvent.type(await screen.findByLabelText('Code aus der App'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Bestätigen' }));
+    expect(await screen.findByRole('link', { name: 'Ersten Gegenstand anlegen' })).toBeTruthy();
+  });
+
+  test('das Passwort wird unverändert gesendet, auch mit Leerzeichen am Rand', async () => {
+    routen['GET /anmeldung'] = () => [200, { angemeldet: false, eingerichtet: false, email: null, sso: null }];
+    let gesendet: unknown;
+    routen['POST /anmeldung'] = (body) => {
+      gesendet = body;
+      return [200, { naechsterSchritt: 'code' }];
+    };
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('E-Mail'), 'a@x.org');
+    await userEvent.type(screen.getByLabelText('Passwort'), ' langes Passwort ');
+    await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    await waitFor(() => expect(gesendet).toEqual({ email: 'a@x.org', passwort: ' langes Passwort ' }));
+  });
+
+  test('ohne 2FA kommt man nur zur Einrichtung mit QR-Code und Backup-Codes', async () => {
+    routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: false, email: 'a@x.org', sso: null }];
+    routen['POST /zweiter-faktor'] = () => [
+      200,
+      { totpAdresse: 'otpauth://totp/Follow:a?secret=ABCDEF&issuer=Follow', backupCodes: ['aaaaa-bbbbb', 'ccccc-ddddd'] },
+    ];
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Passwort'), 'ein langes Passwort');
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(await screen.findByRole('img', { name: 'QR-Code' })).toBeTruthy();
+    expect(screen.getByText('ABCDEF')).toBeTruthy();
+    expect(screen.getByText('aaaaa-bbbbb')).toBeTruthy();
+    expect(anfragen).not.toContain('GET /gegenstaende');
+  });
+
+  test('abgelaufene Sitzung führt zurück zum Anmelden', async () => {
+    let angemeldet = true;
+    routen['GET /anmeldung'] = () => [200, { angemeldet, eingerichtet: angemeldet, email: null, sso: null }];
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /gegenstaende'] = () => {
+      angemeldet = false;
+      return [401, { fehler: 'Nicht angemeldet' }];
+    };
+    render(<App />);
+    expect(await screen.findByLabelText('E-Mail')).toBeTruthy();
+  });
+});
+
+test('im Browser-Speicher landet nichts', async () => {
+  routen['GET /gegenstaende'] = () => [200, [details(3)]];
+  routen['GET /ausloeser'] = () => [200, []];
+  render(<App />);
+  await screen.findByText('Wanderschuhe');
+  expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
+});

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { oeffneLogin } from '@follow/auth';
@@ -7,6 +8,9 @@ import { dateienAufFestplatte } from '@follow/files';
 import { oeffneSqlite } from '@follow/sqlite';
 import type { Konfiguration } from './konfiguration.ts';
 import { baueServer, type Protokoll } from './server.ts';
+
+/** Liegt neben dem Server, sobald „pnpm build“ gelaufen ist. */
+const WEB_APP = path.resolve(import.meta.dirname, '../../web/dist');
 
 export interface LaufenderServer {
   readonly adresse: string;
@@ -35,6 +39,7 @@ export async function starte(
     login,
     adresse: konfiguration.login.adresse,
     vertrauteProxys,
+    ...(existsSync(path.join(WEB_APP, 'index.html')) ? { webOrdner: WEB_APP } : {}),
     protokoll,
   });
   const stoppe = async () => {

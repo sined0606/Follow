@@ -48,7 +48,7 @@ export const SCHUHE = {
 export const PDF = Buffer.from('%PDF-1.7 Rechnung');
 
 /** Server mit Arbeitsspeicher und Testlogin. */
-export function testServer(start = '2026-04-10T10:00:00Z') {
+export function testServer(start = '2026-04-10T10:00:00Z', webOrdner?: string) {
   let jetzt = zeitpunkt(start);
   const uhr = { jetzt: () => jetzt };
   const dateien = dateienImArbeitsspeicher();
@@ -63,6 +63,7 @@ export function testServer(start = '2026-04-10T10:00:00Z') {
     uhr,
     adresse: ADRESSE,
     login: TESTLOGIN,
+    ...(webOrdner === undefined ? {} : { webOrdner }),
   });
 
   type Methode = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

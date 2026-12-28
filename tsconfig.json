@@ -38,6 +38,12 @@
       "path": "packages/adapters/auth/tsconfig.test.json"
     },
     {
+      "path": "apps/web"
+    },
+    {
+      "path": "apps/web/tsconfig.test.json"
+    },
+    {
       "path": "tsconfig.werkzeuge.json"
     }
   ]

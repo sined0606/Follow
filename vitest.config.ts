@@ -12,5 +12,5 @@ export default defineConfig({
       { find: /^@follow\/(sqlite|files|manual|auth)$/, replacement: quelle('packages/adapters/') + '$1/src/index.ts' },
     ],
   },
-  test: { include: ['packages/**/test/**/*.test.ts', 'apps/**/test/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: { include: ['packages/**/test/**/*.test.ts', 'apps/**/test/**/*.test.{ts,tsx}', 'tests/**/*.test.ts'] },
 });

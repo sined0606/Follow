@@ -1,0 +1,523 @@
+:root {
+  color-scheme: light dark;
+  --grund: light-dark(#fff, #0e1626);
+  --flaeche: light-dark(#eef2f8, #18233a);
+  --linie: light-dark(#d3dbe8, #2c3a56);
+  --text: light-dark(#15233b, #eaf0fa);
+  --leise: light-dark(#53627c, #a3b1ca);
+  --marine: #12366b;
+  --knopf: light-dark(#12366b, #2f62b5);
+  --verweis: light-dark(#12458f, #9cc0ff);
+  --gelb: #ffd75e;
+  --tinte: #15233b;
+  --rot: light-dark(#c22a22, #ff8f86);
+  --rand: 1rem;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--text);
+  font: 1rem/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.05rem;
+}
+small {
+  display: block;
+  color: var(--leise);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+a {
+  color: var(--verweis);
+}
+:focus-visible {
+  outline: 3px solid var(--verweis);
+  outline-offset: 2px;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: calc(var(--rand) + env(safe-area-inset-top)) var(--rand) calc(6rem + env(safe-area-inset-bottom));
+}
+section {
+  margin-top: 1.75rem;
+}
+section > header,
+.kopf,
+dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.kopf {
+  min-height: 44px;
+  margin-bottom: 0.75rem;
+}
+.kopf > a:not(.neu) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.info,
+.leer {
+  color: var(--leise);
+}
+.hinweis {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem var(--rand);
+  text-align: center;
+}
+
+/* Knöpfe */
+button,
+.knopf,
+.haupt,
+.neu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--linie);
+  border-radius: 0.5rem;
+  background: var(--grund);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+.haupt,
+.neu {
+  border-color: var(--knopf);
+  background: var(--knopf);
+  color: #fff;
+}
+.haupt {
+  width: 100%;
+  min-height: 52px;
+}
+.haupt.gefahr {
+  border-color: #b3261e;
+  background: #b3261e;
+}
+.still {
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  background: none;
+  color: var(--verweis);
+}
+.still.gefahr {
+  margin-top: 1.5rem;
+  color: var(--rot);
+}
+section > button + button {
+  margin-left: 0.5rem;
+}
+section > h2 + button {
+  margin-top: 0.6rem;
+}
+
+/* Preisschild: Spitze mit Loch links, wie am Regal */
+.schild {
+  flex: none;
+  display: inline-block;
+  padding: 0.4rem 0.75rem 0.4rem 1.7rem;
+  background: radial-gradient(circle at 0.95rem 50%, var(--grund) 0.2rem, var(--gelb) 0.24rem);
+  clip-path: polygon(0.9rem 0, 100% 0, 100% 100%, 0.9rem 100%, 0 50%);
+  color: var(--tinte);
+  text-align: right;
+}
+.schild strong {
+  display: block;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.schild small {
+  color: inherit;
+  font-size: 0.75rem;
+}
+.schild.leer {
+  background: var(--flaeche);
+  color: var(--leise);
+}
+.schild.leer strong {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* Übersicht */
+.schnell {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--marine);
+  color: #fff;
+}
+.schnell div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.schnell button {
+  border-color: transparent;
+  background: #fff;
+  color: var(--marine);
+}
+.sortieren {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.wahl {
+  display: flex;
+}
+.wahl button {
+  padding-inline: 0.75rem;
+}
+.wahl button:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+.wahl button:last-child {
+  margin-left: -1px;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.wahl [aria-pressed='true'] {
+  border-color: var(--knopf);
+  background: var(--knopf);
+  color: #fff;
+}
+.liste,
+.eintraege {
+  list-style: none;
+}
+.liste {
+  margin-top: 0.5rem;
+}
+.liste li,
+.eintraege li {
+  border-bottom: 1px solid var(--linie);
+}
+.zeile,
+.eintrag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.75rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+}
+.wer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.frueher .schild:not(.leer) {
+  filter: saturate(0.45);
+}
+
+/* Detailseite */
+.kennzahlen {
+  margin-top: 1rem;
+  padding: 1.25rem 1rem 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--marine);
+  color: #fff;
+}
+.kennzahlen .schild {
+  padding: 0.6rem 1.1rem 0.6rem 2.6rem;
+  background: radial-gradient(circle at 1.45rem 50%, var(--marine) 0.3rem, var(--gelb) 0.34rem);
+  clip-path: polygon(1.4rem 0, 100% 0, 100% 100%, 1.4rem 100%, 0 50%);
+  color: var(--tinte);
+}
+.kennzahlen .schild strong {
+  font-size: 2rem;
+  font-weight: 700;
+}
+.kennzahlen .schild.leer strong {
+  font-size: 1.25rem;
+}
+.kennzahlen p {
+  margin-top: 0.6rem;
+}
+table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.5rem 0;
+  text-align: right;
+  vertical-align: top;
+}
+th + td,
+td + td,
+th + th {
+  padding-left: 0.75rem;
+}
+th[scope='row'] {
+  text-align: left;
+}
+thead th {
+  color: #c5d3ea;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+tbody tr {
+  border-top: 1px solid #ffffff2e;
+}
+.kennzahlen th small {
+  color: #c5d3ea;
+}
+.heute {
+  flex-direction: column;
+  width: 100%;
+  min-height: 72px;
+  margin-top: 1rem;
+  border-color: var(--knopf);
+  background: var(--knopf);
+  color: #fff;
+  font-size: 1.25rem;
+}
+.heute.gezaehlt {
+  background: transparent;
+  color: var(--text);
+}
+.notiz {
+  margin-top: 0.4rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.eintraege li {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0.35rem 0;
+}
+.eintraege li > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eintraege a {
+  text-decoration: none;
+}
+.eintrag {
+  min-height: 48px;
+  padding: 0;
+}
+
+/* Formulare */
+.formular {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.feld {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.feld label,
+legend {
+  font-weight: 600;
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid light-dark(#8593ab, #5d6f92);
+  border-radius: 0.5rem;
+  background: var(--grund);
+  color: inherit;
+  font: inherit;
+}
+::placeholder {
+  color: var(--leise);
+  opacity: 1;
+}
+.paar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1rem;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.haken {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  border-bottom: 1px solid var(--linie);
+}
+.haken input {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--knopf);
+}
+.fehler {
+  color: var(--rot);
+  font-weight: 600;
+}
+
+/* Fenster kommt von unten, nah am Daumen */
+dialog {
+  width: min(100%, 40rem);
+  max-width: none;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 1rem var(--rand) calc(1.25rem + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--grund);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0a1222a6;
+}
+
+.meldung {
+  position: fixed;
+  z-index: 2;
+  right: var(--rand);
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  left: var(--rand);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 38rem;
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 0.4rem 0.5rem 0.4rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--gelb);
+  color: var(--tinte);
+  font-weight: 600;
+}
+.meldung button {
+  border-color: var(--tinte);
+  background: none;
+  color: inherit;
+}
+.leiste {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--linie);
+  background: var(--grund);
+}
+.leiste a {
+  flex: 1;
+  max-width: 13rem;
+  padding: 1rem 0.5rem;
+  border-top: 3px solid transparent;
+  color: var(--leise);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.leiste [aria-current] {
+  border-top-color: var(--knopf);
+  color: var(--text);
+}
+
+/* Anmelden, Einrichten, Leerstand */
+.tuer {
+  max-width: 26rem;
+  padding-top: 12vh;
+}
+.tuer h1 small {
+  margin-top: 0.3rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.tuer section > * {
+  margin-top: 0.6rem;
+}
+.qr {
+  display: block;
+  width: 13rem;
+  background: #fff;
+  fill: #000;
+}
+code {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+.codes ul {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem 1rem;
+  margin-block: 0.6rem;
+  list-style: none;
+}
+.leerstand {
+  padding-top: 18vh;
+}
+.leerstand p {
+  margin: 0.5rem 0 1.5rem;
+  color: var(--leise);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: hoch 0.18s ease-out;
+  }
+  @keyframes hoch {
+    from {
+      transform: translateY(2rem);
+      opacity: 0;
+    }
+  }
+}

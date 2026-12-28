@@ -9,6 +9,7 @@ import { gegenstaendeRouten } from './routen/gegenstaende.ts';
 import { anmeldeRouten, einrichtungsRouten, kontoRouten } from './routen/login.ts';
 import { nutzungenRouten } from './routen/nutzungen.ts';
 import { verlaufRouten } from './routen/verlauf.ts';
+import { istSeite, sendeApp, webApp } from './webApp.ts';
 import { verlangeEigeneHerkunft, verlangeSitzung } from './zugang.ts';
 
 /** true schreibt auf die Standardausgabe. */
@@ -34,9 +35,11 @@ export function baueServer(o: {
   /** Öffentliche Adresse, z. B. https://follow.example */
   adresse: string;
   vertrauteProxys?: string[];
+  /** Ordner mit der gebauten Web-App. Ohne ihn gibt es nur die API. */
+  webOrdner?: string;
   protokoll?: Protokoll;
 }): FastifyInstance {
-  const { follow, uhr, login, adresse } = o;
+  const { follow, uhr, login, adresse, webOrdner } = o;
   const server = Fastify({
     trustProxy: o.vertrauteProxys?.length ? o.vertrauteProxys : false,
     logger: o.protokoll
@@ -60,7 +63,10 @@ export function baueServer(o: {
     weiter();
   });
   server.setErrorHandler(behandleFehler);
-  server.setNotFoundHandler(unbekannt);
+  if (webOrdner !== undefined) webApp(server, webOrdner);
+  server.setNotFoundHandler((anfrage, antwort) =>
+    webOrdner !== undefined && istSeite(anfrage) ? sendeApp(antwort) : unbekannt(anfrage, antwort),
+  );
   // Nur JSON. Den Upload regelt seine Route selbst.
   server.removeContentTypeParser('text/plain');
 

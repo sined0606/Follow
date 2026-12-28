@@ -1,5 +1,14 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "types": ["node"], "outDir": "dist-test" },
-  "include": ["tests", "vitest.config.ts"]
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "outDir": "dist-test"
+  },
+  "include": [
+    "tests",
+    "vitest.config.ts",
+    "apps/web/vite.config.ts"
+  ]
 }
