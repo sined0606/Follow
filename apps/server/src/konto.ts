@@ -10,7 +10,7 @@ export interface Konsole {
 const BEFEHLE = ['add', 'password', 'reset-2fa', 'make-admin', 'remove-admin'];
 
 const HILFE = `Befehle:
-  pnpm user add <email>            neues Konto, das erste wird Admin
+  pnpm user add <email> <name>     neues Konto, das erste wird Admin
   pnpm user password <email>       Passwort neu setzen
   pnpm user reset-2fa <email>      zweiten Faktor neu einrichten lassen
   pnpm user make-admin <email>     zum Admin machen
@@ -18,11 +18,12 @@ const HILFE = `Befehle:
 
 /** Konten verwalten, auch bei laufendem Server. */
 export async function fuehreKontobefehlAus(
-  [befehl, email]: readonly string[],
+  [befehl, email, ...namensteile]: readonly string[],
   einstellungen: LoginEinstellungen,
   { fragePasswort, melde }: Konsole,
 ): Promise<void> {
-  if (!email || !BEFEHLE.includes(befehl ?? '')) {
+  const name = namensteile.join(' ');
+  if (!email || !BEFEHLE.includes(befehl ?? '') || (befehl === 'add' && name.trim() === '')) {
     throw new Error(HILFE);
   }
   await mkdir(path.dirname(einstellungen.datei), { recursive: true });
@@ -30,7 +31,7 @@ export async function fuehreKontobefehlAus(
   try {
     switch (befehl) {
       case 'add':
-        await login.verwaltung.kontoAnlegen(email, await fragePasswort());
+        await login.verwaltung.kontoAnlegen({ name, email, passwort: await fragePasswort() });
         melde('Konto angelegt. Beim ersten Anmelden wird der zweite Faktor eingerichtet.');
         break;
       case 'password':

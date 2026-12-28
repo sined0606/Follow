@@ -1,7 +1,7 @@
 import type { Ergebnis, Login } from '@follow/auth';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { FachFehler } from '@follow/core';
-import { anmeldeDaten, codeDaten, idPfad, passwortDaten, pruefe } from '../schemas.ts';
+import { anmeldeDaten, codeDaten, idPfad, kontoName, passwortDaten, pruefe } from '../schemas.ts';
 import { absender, setzeCookies } from '../zugang.ts';
 
 /** Sendet die Ablehnung und protokolliert sie, nie mit Passwort oder Code. */
@@ -29,6 +29,7 @@ export function anmeldeRouten(api: FastifyInstance, login: Login): void {
       angemeldet: sitzung !== null,
       eingerichtet: sitzung?.eingerichtet ?? false,
       admin: sitzung?.admin ?? false,
+      name: sitzung?.name ?? null,
       email: sitzung?.email ?? null,
       sso: login.sso && { name: login.sso.name },
     };
@@ -84,6 +85,12 @@ export function kontoRouten(api: FastifyInstance, login: Login): void {
     setzeCookies(antwort, cookies);
     if (ergebnis === 'angemeldet') return { backupCodes };
     return lehneAb(anfrage, antwort, ergebnis, 'Passwort falsch');
+  });
+
+  api.put('/konto/name', async (anfrage, antwort) => {
+    const { body } = pruefe(anfrage, { body: kontoName });
+    await login.verwaltung.umbenennen(anfrage.userId, body.name);
+    return antwort.code(204).send();
   });
 
   api.get('/geraete', async (anfrage) => {

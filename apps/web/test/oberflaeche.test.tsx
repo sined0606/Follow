@@ -366,13 +366,13 @@ describe('Anmelden', () => {
 describe('Personen', () => {
   const PERSONEN = {
     konten: [
-      { id: 'a', email: 'a@x.org', admin: true, eingerichtet: true, angelegtAm: '2026-01-01T10:00:00.000Z' },
-      { id: 'b', email: 'ben@x.org', admin: false, eingerichtet: false, angelegtAm: '2026-01-02T10:00:00.000Z' },
+      { id: 'a', name: 'Anna', email: 'a@x.org', admin: true, eingerichtet: true, angelegtAm: '2026-01-01T10:00:00.000Z' },
+      { id: 'b', name: 'Ben', email: 'ben@x.org', admin: false, eingerichtet: false, angelegtAm: '2026-01-02T10:00:00.000Z' },
     ],
-    einladungen: [{ id: 'e1', email: 'cem@x.org', gueltigBis: '2026-01-09T10:00:00.000Z' }],
+    einladungen: [{ id: 'e1', gueltigBis: '2026-01-09T10:00:00.000Z' }],
   };
   const seite = (pfad: string, admin: boolean) => {
-    routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: true, admin, email: 'a@x.org', sso: null }];
+    routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: true, admin, name: 'Anna', email: 'a@x.org', sso: null }];
     routen['GET /geraete'] = () => [200, []];
     routen['GET /personen'] = () => [200, PERSONEN];
     history.replaceState(null, '', pfad);
@@ -380,16 +380,12 @@ describe('Personen', () => {
   };
 
   test('Admins sehen alle Personen und verteilen einen Einladungslink', async () => {
-    routen['POST /personen/einladungen'] = (body) => {
-      expect(body).toEqual({ email: 'dana@x.org' });
-      return [201, { code: 'geheimer-code', gueltigBis: '2026-01-09T10:00:00.000Z' }];
-    };
+    routen['POST /personen/einladungen'] = () => [201, { code: 'geheimer-code', gueltigBis: '2026-01-09T10:00:00.000Z' }];
     seite('/admin', true);
     expect(await screen.findByText('ben@x.org')).toBeTruthy();
-    expect(screen.getByText('cem@x.org')).toBeTruthy();
+    expect(screen.getByText('Ben')).toBeTruthy();
+    expect(screen.getByText('Offener Link')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Einladen' }));
-    await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
-    await userEvent.click(screen.getByRole('button', { name: 'Link erstellen' }));
     expect(await screen.findByText(`${location.origin}/einladung#geheimer-code`)).toBeTruthy();
   });
 
@@ -401,16 +397,36 @@ describe('Personen', () => {
     };
     seite('/admin', true);
     await userEvent.click(await screen.findByRole('button', { name: 'Konto anlegen' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Dana');
     await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
     await userEvent.type(screen.getByLabelText('Startpasswort'), ' zwölf Zeichen ');
     await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
-    await waitFor(() => expect(gesendet).toEqual({ email: 'dana@x.org', passwort: ' zwölf Zeichen ' }));
+    await waitFor(() => expect(gesendet).toEqual({ name: 'Dana', email: 'dana@x.org', passwort: ' zwölf Zeichen ' }));
   });
 
   test('Admins kommen über das Konto zur Administration', async () => {
     seite('/konto', true);
     await userEvent.click(await screen.findByRole('link', { name: /Administration/ }));
     expect(await screen.findByText('ben@x.org')).toBeTruthy();
+  });
+
+  test('eigener Name im Konto änderbar', async () => {
+    let name = 'Anna';
+    seite('/konto', false);
+    routen['GET /anmeldung'] = () => [200, { angemeldet: true, eingerichtet: true, admin: false, name, email: 'a@x.org', sso: null }];
+    routen['PUT /konto/name'] = (body) => {
+      ({ name } = body as { name: string });
+      return [204];
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'Name ändern' }));
+    const feld = screen.getByLabelText<HTMLInputElement>('Name');
+    expect(feld.value).toBe('Anna');
+    await userEvent.clear(feld);
+    await userEvent.type(feld, 'Zoe');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Zoe')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Konto' }).textContent).toBe('Z');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('ohne Adminrecht fehlt der Bereich und wird nicht geladen', async () => {
@@ -427,7 +443,7 @@ describe('Personen', () => {
     let angemeldet = false;
     const passwoerter: unknown[] = [];
     routen['GET /anmeldung'] = () => [200, { angemeldet, eingerichtet: false, admin: false, email: null, sso: null }];
-    routen['POST /einladung'] = (body) => (expect(body).toEqual({ code: 'abc' }), [200, { email: 'dana@x.org' }]);
+    routen['POST /einladung'] = (body) => (expect(body).toEqual({ code: 'abc' }), [204]);
     routen['POST /einladung/annehmen'] = (body) => (passwoerter.push(body), [204]);
     routen['POST /anmeldung'] = (body) => {
       passwoerter.push(body);
@@ -436,7 +452,8 @@ describe('Personen', () => {
     };
     history.replaceState(null, '', '/einladung#abc');
     render(<App />);
-    expect(await screen.findByText(/dana@x\.org/)).toBeTruthy();
+    await userEvent.type(await screen.findByLabelText('Name'), 'Dana');
+    await userEvent.type(screen.getByLabelText('E-Mail'), 'dana@x.org');
     await userEvent.type(screen.getByLabelText('Passwort'), 'ein langes Passwort');
     await userEvent.type(screen.getByLabelText('Passwort wiederholen'), 'ein anderes Passwort');
     await userEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }));
@@ -447,7 +464,7 @@ describe('Personen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Konto erstellen' }));
     expect(await screen.findByText('Zweiter Faktor')).toBeTruthy();
     expect(passwoerter).toEqual([
-      { code: 'abc', passwort: 'ein langes Passwort' },
+      { code: 'abc', name: 'Dana', email: 'dana@x.org', passwort: 'ein langes Passwort' },
       { email: 'dana@x.org', passwort: 'ein langes Passwort' },
     ]);
     expect(location.pathname + location.hash).toBe('/');

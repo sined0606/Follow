@@ -18,17 +18,18 @@ export const TESTLOGIN: Login = {
     zweitenFaktorZuruecksetzen: nichtImTest,
     konten: () => [],
     adminSetzen: () => undefined,
-    einladen: nichtImTest,
+    einladen: () => ({ code: '', gueltigBis: '' }),
     einladungen: () => [],
     einladungZurueckziehen: () => undefined,
-    einladung: () => ({ email: '' }),
+    pruefeEinladung: () => undefined,
     einladungAnnehmen: nichtImTest,
+    umbenennen: nichtImTest,
   },
   sitzung: ({ cookie }) =>
     Promise.resolve(
       cookie === ''
         ? null
-        : { id: 's', userId: cookie, email: `${cookie}@x.org`, eingerichtet: cookie !== 'neu', admin: cookie === 'admin', cookies: [] },
+        : { id: 's', userId: cookie, name: cookie, email: `${cookie}@x.org`, eingerichtet: cookie !== 'neu', admin: cookie === 'admin', cookies: [] },
     ),
   anmelden: nichtImTest,
   bestaetigen: nichtImTest,

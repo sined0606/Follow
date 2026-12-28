@@ -73,6 +73,7 @@ export interface Anmeldestand {
   angemeldet: boolean;
   eingerichtet: boolean;
   admin: boolean;
+  name: string | null;
   email: string | null;
   sso: { name: string } | null;
 }
@@ -84,8 +85,13 @@ export interface Geraet {
   aktuell: boolean;
 }
 export interface PersonenListe {
-  konten: { id: string; email: string; admin: boolean; eingerichtet: boolean; angelegtAm: string }[];
-  einladungen: { id: string; email: string; gueltigBis: string }[];
+  konten: { id: string; name: string; email: string; admin: boolean; eingerichtet: boolean; angelegtAm: string }[];
+  einladungen: { id: string; gueltigBis: string }[];
+}
+export interface NeuesKonto {
+  name: string;
+  email: string;
+  passwort: string;
 }
 export interface Einrichtung {
   totpAdresse: string;
@@ -145,15 +151,16 @@ export const api = {
   abmelden: () => rufe('POST', '/abmeldung'),
   backupCodes: (passwort: string) =>
     rufe('POST', '/backup-codes', { passwort }) as Promise<{ backupCodes: string[] }>,
+  umbenennen: (name: string) => rufe('PUT', '/konto/name', { name }),
   geraete: () => rufe('GET', '/geraete') as Promise<Geraet[]>,
   geraetAbmelden: (geraetId: string) => rufe('DELETE', `/geraete/${id(geraetId)}`),
 
-  einladung: (code: string) => rufe('POST', '/einladung', { code }) as Promise<{ email: string }>,
-  einladungAnnehmen: (code: string, passwort: string) => rufe('POST', '/einladung/annehmen', { code, passwort }),
+  einladung: (code: string) => rufe('POST', '/einladung', { code }),
+  einladungAnnehmen: (code: string, neu: NeuesKonto) => rufe('POST', '/einladung/annehmen', { code, ...neu }),
 
   personen: () => rufe('GET', '/personen') as Promise<PersonenListe>,
-  kontoAnlegen: (email: string, passwort: string) => rufe('POST', '/personen', { email, passwort }),
-  einladen: (email: string) => rufe('POST', '/personen/einladungen', { email }) as Promise<{ code: string }>,
+  kontoAnlegen: (neu: NeuesKonto) => rufe('POST', '/personen', neu),
+  einladen: () => rufe('POST', '/personen/einladungen') as Promise<{ code: string }>,
   einladungZurueckziehen: (eId: string) => rufe('DELETE', `/personen/einladungen/${id(eId)}`),
 
   uebersicht: () => rufe('GET', '/gegenstaende') as Promise<Uebersicht[]>,

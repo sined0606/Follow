@@ -1,17 +1,19 @@
 import type { Login } from '@follow/auth';
 import type { FastifyInstance } from 'fastify';
-import { einladungAnnahme, einladungCode, emailDaten, idPfad, kontoDaten, pruefe } from '../schemas.ts';
+import { einladungAnnahme, einladungCode, idPfad, kontoDaten, pruefe } from '../schemas.ts';
 
 /** Ohne Sitzung erreichbar, aber nur mit gültigem Code. Der steht im Body, nie in der Adresse. */
 export function einladungRouten(api: FastifyInstance, { verwaltung }: Login): void {
-  api.post('/einladung', (anfrage) => {
+  api.post('/einladung', (anfrage, antwort) => {
     const { body } = pruefe(anfrage, { body: einladungCode });
-    return verwaltung.einladung(body.code);
+    verwaltung.pruefeEinladung(body.code);
+    return antwort.code(204).send();
   });
 
   api.post('/einladung/annehmen', async (anfrage, antwort) => {
     const { body } = pruefe(anfrage, { body: einladungAnnahme });
-    await verwaltung.einladungAnnehmen(body.code, body.passwort);
+    const { code, ...neu } = body;
+    await verwaltung.einladungAnnehmen(code, neu);
     return antwort.code(204).send();
   });
 }
@@ -25,13 +27,13 @@ export function personenRouten(api: FastifyInstance, { verwaltung }: Login): voi
 
   api.post('/personen', async (anfrage, antwort) => {
     const { body } = pruefe(anfrage, { body: kontoDaten });
-    await verwaltung.kontoAnlegen(body.email, body.passwort);
+    await verwaltung.kontoAnlegen(body);
     return antwort.code(204).send();
   });
 
-  api.post('/personen/einladungen', async (anfrage, antwort) => {
-    const { body } = pruefe(anfrage, { body: emailDaten });
-    return antwort.code(201).send(await verwaltung.einladen(body.email));
+  api.post('/personen/einladungen', (anfrage, antwort) => {
+    pruefe(anfrage, {});
+    return antwort.code(201).send(verwaltung.einladen());
   });
 
   api.delete('/personen/einladungen/:id', (anfrage, antwort) => {

@@ -2,19 +2,28 @@ import { FachFehler } from '@follow/core';
 import { MIN_PASSWORT, type BetterAuth } from './betterAuth.ts';
 import type { Konto, OffeneEinladung } from './personen.ts';
 
+export interface NeuesKonto {
+  readonly name: string;
+  readonly email: string;
+  readonly passwort: string;
+}
+
 export interface Verwaltung {
   // Auch für Admins in der App
-  kontoAnlegen(email: string, passwort: string): Promise<void>;
+  kontoAnlegen(neu: NeuesKonto): Promise<void>;
   /** Älteste zuerst. */
   konten(): Konto[];
   /** Der Code ist nur hier zu sehen, gespeichert wird sein Hash. */
-  einladen(email: string): Promise<{ code: string; gueltigBis: string }>;
+  einladen(): { code: string; gueltigBis: string };
   einladungen(): OffeneEinladung[];
   einladungZurueckziehen(id: string): void;
 
   // Ohne Anmeldung, nur mit gültigem Code
-  einladung(code: string): { email: string };
-  einladungAnnehmen(code: string, passwort: string): Promise<void>;
+  pruefeEinladung(code: string): void;
+  einladungAnnehmen(code: string, neu: NeuesKonto): Promise<void>;
+
+  // Für das eigene Konto
+  umbenennen(userId: string, name: string): Promise<void>;
 
   // Nur für Befehle auf dem Server, nie über HTTP
   passwortSetzen(email: string, passwort: string): Promise<void>;
@@ -39,6 +48,17 @@ function pruefeEmail(email: string): string {
   return sauber;
 }
 
+const MAX_NAME = 80;
+
+function pruefeName(name: string): string {
+  const sauber = name.trim();
+  if (sauber === '') throw new FachFehler('ungueltig', 'Name fehlt');
+  if (sauber.length > MAX_NAME) {
+    throw new FachFehler('ungueltig', `Name darf höchstens ${String(MAX_NAME)} Zeichen haben`);
+  }
+  return sauber;
+}
+
 const ungueltigeEinladung = () =>
   new FachFehler('nicht_gefunden', 'Einladung ist ungültig oder abgelaufen');
 
@@ -53,8 +73,13 @@ export function verwaltung({ konten, hashe, registriere, loesche, personen }: Be
     return nutzer.id;
   }
 
-  async function verlangeFrei(email: string): Promise<void> {
-    if (await finde(email)) throw new FachFehler('konflikt', 'Ein Konto mit dieser E-Mail gibt es schon');
+  async function pruefeNeues({ name, email, passwort }: NeuesKonto): Promise<NeuesKonto> {
+    const sauber = { name: pruefeName(name), email: pruefeEmail(email), passwort };
+    pruefePasswort(passwort);
+    if (await finde(sauber.email)) {
+      throw new FachFehler('konflikt', 'Ein Konto mit dieser E-Mail gibt es schon');
+    }
+    return sauber;
   }
 
   /** Beendet Sitzungen und angefangene Anmeldungen. */
@@ -63,49 +88,42 @@ export function verwaltung({ konten, hashe, registriere, loesche, personen }: Be
     await loesche('verification', 'value', userId);
   }
 
-  async function legeAn(email: string, passwort: string): Promise<void> {
-    await ueberallAbmelden(await registriere(email, passwort));
+  async function legeAn(neu: NeuesKonto): Promise<void> {
+    await ueberallAbmelden(await registriere(neu));
     personen.sichereAdmin();
-    personen.loesche('email', email);
   }
 
-  function verlangeEinladung(code: string): string {
-    const email = personen.finde(code);
-    if (email === null) throw ungueltigeEinladung();
-    return email;
+  function pruefeEinladung(code: string): void {
+    if (!personen.gilt(code)) throw ungueltigeEinladung();
   }
 
   return {
-    async kontoAnlegen(email, passwort) {
-      const sauber = pruefeEmail(email);
-      pruefePasswort(passwort);
-      await verlangeFrei(sauber);
-      await legeAn(sauber, passwort);
+    async kontoAnlegen(neu) {
+      await legeAn(await pruefeNeues(neu));
     },
 
     konten: () => personen.konten(),
 
-    async einladen(email) {
-      const sauber = pruefeEmail(email);
-      await verlangeFrei(sauber);
-      return personen.ladeEin(sauber);
-    },
+    einladen: () => personen.ladeEin(),
 
     einladungen: () => personen.offene(),
 
     einladungZurueckziehen(id) {
-      if (!personen.loesche('id', id)) throw new FachFehler('nicht_gefunden', 'Einladung nicht gefunden');
+      if (!personen.loesche(id)) throw new FachFehler('nicht_gefunden', 'Einladung nicht gefunden');
     },
 
-    einladung: (code) => ({ email: verlangeEinladung(code) }),
+    pruefeEinladung,
 
-    async einladungAnnehmen(code, passwort) {
-      const email = verlangeEinladung(code);
-      pruefePasswort(passwort);
-      await verlangeFrei(email);
+    async einladungAnnehmen(code, neu) {
+      pruefeEinladung(code);
+      const sauber = await pruefeNeues(neu);
       // Erst einlösen, dann anlegen: So entsteht auch bei Doppelklick nur ein Konto.
       if (!personen.verbrauche(code)) throw ungueltigeEinladung();
-      await legeAn(email, passwort);
+      await legeAn(sauber);
+    },
+
+    async umbenennen(userId, name) {
+      await konten.updateUser(userId, { name: pruefeName(name) });
     },
 
     async passwortSetzen(email, passwort) {

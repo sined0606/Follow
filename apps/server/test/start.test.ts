@@ -25,9 +25,9 @@ const strom = () =>
     },
   });
 
-async function konto(befehl: string, email = EMAIL, passwort = PASSWORT): Promise<string> {
+async function konto(befehl: string, email = EMAIL, passwort = PASSWORT, name = ['Anna', 'Muster']): Promise<string> {
   const meldungen: string[] = [];
-  await fuehreKontobefehlAus([befehl, email], konfiguration.login, {
+  await fuehreKontobefehlAus([befehl, email, ...name], konfiguration.login, {
     fragePasswort: () => Promise.resolve(passwort),
     melde: (text) => meldungen.push(text),
   });
@@ -102,7 +102,7 @@ describe('Login über HTTP', () => {
       expect(antwort.json()).toEqual({ fehler: 'Zweiter Faktor fehlt' });
     }
     expect((await b.rufe('GET', '/anmeldung')).json()).toEqual({
-      angemeldet: true, eingerichtet: false, admin: true, email: EMAIL, sso: null,
+      angemeldet: true, eingerichtet: false, admin: true, name: 'Anna Muster', email: EMAIL, sso: null,
     });
   });
 
@@ -190,10 +190,10 @@ describe('Personen verwalten', () => {
 
   test('einladen, annehmen, anmelden. Danach sieht Ben weder Personen noch Annas Daten', async () => {
     const anna = await angemeldet();
-    const { code } = (await anna.rufe('POST', '/personen/einladungen', { email: BEN })).json() as { code: string };
+    const { code } = (await anna.rufe('POST', '/personen/einladungen')).json() as { code: string };
     const ben = browser();
-    expect((await ben.rufe('POST', '/einladung', { code })).json()).toEqual({ email: BEN });
-    expect((await ben.rufe('POST', '/einladung/annehmen', { code, passwort: PASSWORT })).status).toBe(204);
+    expect((await ben.rufe('POST', '/einladung', { code })).status).toBe(204);
+    expect((await ben.rufe('POST', '/einladung/annehmen', { code, name: 'Ben', email: BEN, passwort: PASSWORT })).status).toBe(204);
     expect((await ben.rufe('POST', '/einladung', { code })).status).toBe(404);
     await ben.rufe('POST', '/anmeldung', { email: BEN, passwort: PASSWORT });
     const { totpAdresse } = (await ben.rufe('POST', '/zweiter-faktor', { passwort: PASSWORT })).json() as { totpAdresse: string };
@@ -201,19 +201,30 @@ describe('Personen verwalten', () => {
     expect((await ben.rufe('GET', '/gegenstaende')).status).toBe(200);
     expect((await ben.rufe('GET', '/personen')).status).toBe(403);
     expect((await anna.rufe('GET', '/personen')).json()).toMatchObject({
-      konten: [{ email: EMAIL, admin: true }, { email: BEN, admin: false, eingerichtet: true }],
+      konten: [{ name: 'Anna Muster', email: EMAIL, admin: true }, { name: 'Ben', email: BEN, admin: false, eingerichtet: true }],
       einladungen: [],
     });
     expect(protokoll).not.toContain(code);
   });
 
+  test('den eigenen Namen ändern', async () => {
+    const { rufe } = await angemeldet();
+    expect((await rufe('PUT', '/konto/name', { name: 'Anna Neu' })).status).toBe(204);
+    expect((await rufe('GET', '/anmeldung')).json()).toMatchObject({ name: 'Anna Neu', email: EMAIL });
+    expect((await rufe('PUT', '/konto/name', { name: ' ' })).status).toBe(400);
+  });
+
+  test('der Befehl zum Anlegen verlangt einen Namen', async () => {
+    await expect(konto('add', BEN, PASSWORT, [])).rejects.toThrow('pnpm user add <email> <name>');
+  });
+
   test('Konto direkt anlegen, Einladung zurückziehen', async () => {
     const { rufe } = await angemeldet();
-    expect((await rufe('POST', '/personen', { email: BEN, passwort: 'zu kurz' })).status).toBe(400);
-    expect((await rufe('POST', '/personen', { email: BEN, passwort: PASSWORT })).status).toBe(204);
-    expect((await rufe('POST', '/personen', { email: BEN, passwort: PASSWORT })).status).toBe(409);
+    expect((await rufe('POST', '/personen', { name: 'Ben', email: BEN, passwort: 'zu kurz' })).status).toBe(400);
+    expect((await rufe('POST', '/personen', { name: 'Ben', email: BEN, passwort: PASSWORT })).status).toBe(204);
+    expect((await rufe('POST', '/personen', { name: 'Ben', email: BEN, passwort: PASSWORT })).status).toBe(409);
     expect((await browser().rufe('POST', '/anmeldung', { email: BEN, passwort: PASSWORT })).status).toBe(200);
-    await rufe('POST', '/personen/einladungen', { email: 'cem@example.org' });
+    await rufe('POST', '/personen/einladungen');
     const { einladungen } = (await rufe('GET', '/personen')).json() as { einladungen: { id: string }[] };
     expect((await rufe('DELETE', `/personen/einladungen/${einladungen[0]?.id ?? ''}`)).status).toBe(204);
     expect((await rufe('GET', '/personen')).json()).toMatchObject({ einladungen: [] });

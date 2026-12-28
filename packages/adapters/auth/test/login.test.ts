@@ -21,7 +21,7 @@ beforeEach(async () => {
     sitzungTage: 30,
   };
   login = await oeffneLogin(einstellungen);
-  await login.verwaltung.kontoAnlegen(EMAIL, PASSWORT);
+  await login.verwaltung.kontoAnlegen({ name: 'Test', email: EMAIL, passwort: PASSWORT });
 });
 afterEach(async () => {
   await login.schliesse();
@@ -57,16 +57,16 @@ async function eingerichtet() {
 
 describe('Konto', () => {
   test('Passwort braucht mindestens 12 Zeichen', async () => {
-    await expect(login.verwaltung.kontoAnlegen('b@example.org', '12345678901')).rejects.toThrow('12');
-    await login.verwaltung.kontoAnlegen('b@example.org', '123456789012');
+    await expect(login.verwaltung.kontoAnlegen({ name: 'Test', email: 'b@example.org', passwort: '12345678901' })).rejects.toThrow('12');
+    await login.verwaltung.kontoAnlegen({ name: 'Test', email: 'b@example.org', passwort: '123456789012' });
   });
 
   test('dieselbe E-Mail gibt es nur einmal, auch bei anderer Schreibweise', async () => {
-    await expect(login.verwaltung.kontoAnlegen('Anna@Example.org', PASSWORT)).rejects.toThrow('gibt es schon');
+    await expect(login.verwaltung.kontoAnlegen({ name: 'Test', email: 'Anna@Example.org', passwort: PASSWORT })).rejects.toThrow('gibt es schon');
   });
 
   test('ungültige E-Mail wird abgelehnt', async () => {
-    await expect(login.verwaltung.kontoAnlegen('anna', PASSWORT)).rejects.toThrow('E-Mail');
+    await expect(login.verwaltung.kontoAnlegen({ name: 'Test', email: 'anna', passwort: PASSWORT })).rejects.toThrow('E-Mail');
   });
 });
 
@@ -211,7 +211,7 @@ describe('Aktive Geräte', () => {
 
   test('fremde Geräte lassen sich weder sehen noch abmelden', async () => {
     const { handy } = await eingerichtet();
-    await login.verwaltung.kontoAnlegen('bert@example.org', PASSWORT);
+    await login.verwaltung.kontoAnlegen({ name: 'Test', email: 'bert@example.org', passwort: PASSWORT });
     const bert = geraet('10.0.0.3');
     await bert.anmelden(PASSWORT, 'bert@example.org');
     const [meins] = await login.geraete(handy.wer());

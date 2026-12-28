@@ -55,9 +55,9 @@ export const codeDaten = z.strictObject({
 });
 export const passwortDaten = z.strictObject({ passwort });
 
-const email = z.string().min(1).max(254);
 const code = z.string().min(1).max(100);
-export const emailDaten = z.strictObject({ email });
-export const kontoDaten = z.strictObject({ email, passwort });
+const neuesKonto = { name: z.string().max(200), email: z.email().max(254), passwort };
+export const kontoDaten = z.strictObject(neuesKonto);
+export const kontoName = z.strictObject({ name: neuesKonto.name });
 export const einladungCode = z.strictObject({ code });
-export const einladungAnnahme = z.strictObject({ code, passwort });
+export const einladungAnnahme = z.strictObject({ code, ...neuesKonto });

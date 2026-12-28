@@ -32,6 +32,7 @@ export interface Einrichtung extends BackupCodes {
 export interface Sitzung {
   readonly id: string;
   readonly userId: string;
+  readonly name: string;
   readonly email: string;
   /** false: Es fehlt noch der zweite Faktor, nur die Einrichtung ist erlaubt. */
   readonly eingerichtet: boolean;
@@ -125,8 +126,8 @@ export async function oeffneLogin(einstellungen: LoginEinstellungen): Promise<Lo
   async function sitzung(absender: Absender): Promise<Sitzung | null> {
     const s = await betterAuth.liesSitzung(koepfe(absender));
     if (!s) return null;
-    const { sitzungId: id, userId, email, zweiterFaktor: eingerichtet, admin, cookies } = s;
-    return { id, userId, email, eingerichtet, admin, cookies };
+    const { sitzungId: id, userId, name, email, zweiterFaktor: eingerichtet, admin, cookies } = s;
+    return { id, userId, name, email, eingerichtet, admin, cookies };
   }
 
   const offeneSitzungen = (userId: string) =>

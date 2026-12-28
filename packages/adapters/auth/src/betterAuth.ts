@@ -64,13 +64,14 @@ export interface BetterAuth {
   liesSitzung(koepfe: Headers): Promise<{
     readonly sitzungId: string;
     readonly userId: string;
+    readonly name: string;
     readonly email: string;
     readonly zweiterFaktor: boolean;
     readonly admin: boolean;
     readonly cookies: readonly string[];
   } | null>;
   /** Geht an der gesperrten Registrierung vorbei. Liefert die userId. */
-  readonly registriere: (email: string, passwort: string) => Promise<string>;
+  readonly registriere: (neu: { name: string; email: string; passwort: string }) => Promise<string>;
   schliesse(): void;
 }
 
@@ -106,15 +107,16 @@ export async function oeffneBetterAuth(einstellungen: LoginEinstellungen): Promi
         return {
           sitzungId: session.id,
           userId: user.id,
+          name: user.name,
           email: user.email,
           zweiterFaktor: user.twoFactorEnabled === true,
           admin: user.admin === true,
           cookies: headers.getSetCookie(),
         };
       },
-      async registriere(email, passwort) {
+      async registriere({ name, email, passwort }) {
         const { user } = await mitRegistrierung.api.signUpEmail({
-          body: { email, password: passwort, name: email },
+          body: { email, password: passwort, name },
         });
         return user.id;
       },

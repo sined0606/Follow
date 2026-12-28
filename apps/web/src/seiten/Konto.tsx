@@ -1,7 +1,7 @@
 import { ChevronRight, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { useState } from 'react';
-import { api } from '../api.ts';
-import { Feld, Fenster, Formular, Karte, Ladezustand, passwortAus, useLaden, useMelder } from '../bausteine.tsx';
+import { api, type Anmeldestand } from '../api.ts';
+import { Feld, Fenster, Formular, Karte, Ladezustand, passwortAus, useLaden, useMelder, wert } from '../bausteine.tsx';
 import { zeitpunktText } from '../format.ts';
 import { gehe, Link } from '../router.tsx';
 import { BackupCodes } from './BackupCodes.tsx';
@@ -14,18 +14,30 @@ function geraetename(kennung: string): string {
   return [browser, system].filter(Boolean).join(' auf ') || 'Unbekanntes Gerät';
 }
 
-export function Konto({ email, admin, abgemeldet }: { email: string; admin: boolean; abgemeldet: () => Promise<void> }) {
+export function Konto({ stand, neuLaden: standNeuLaden }: { stand: Anmeldestand; neuLaden: () => Promise<void> }) {
   const { daten: geraete, fehler, neuLaden } = useLaden(api.geraete);
   const { versuche } = useMelder();
   const [codes, setCodes] = useState<string[] | 'fragen' | null>(null);
+  const [umbenennen, setUmbenennen] = useState(false);
+  const name = stand.name ?? '';
 
   return (
     <main>
       <header className="kopf">
         <h1>Konto</h1>
       </header>
-      <p className="info">{email}</p>
-      {admin && (
+      <ul className="liste">
+        <li className="zeile">
+          <span className="wer">
+            <strong>{name}</strong>
+            {stand.email !== name && <small>{stand.email}</small>}
+          </span>
+          <button type="button" className="still" onClick={() => setUmbenennen(true)}>
+            Name ändern
+          </button>
+        </li>
+      </ul>
+      {stand.admin && (
         <ul className="liste">
           <li>
             <Link href="/admin" className="zeile">
@@ -70,7 +82,7 @@ export function Konto({ email, admin, abgemeldet }: { email: string; admin: bool
             void versuche(async () => {
               await api.abmelden();
               gehe('/', { ersetzen: true });
-              await abgemeldet();
+              await standNeuLaden();
             })
           }
         >
@@ -78,6 +90,20 @@ export function Konto({ email, admin, abgemeldet }: { email: string; admin: bool
         </button>
         </div>
       </Karte>
+      {umbenennen && (
+        <Fenster titel="Name ändern" schliessen={() => setUmbenennen(false)}>
+          <Formular
+            knopf="Speichern"
+            senden={async (f) => {
+              await api.umbenennen(wert(f, 'name'));
+              await standNeuLaden();
+              setUmbenennen(false);
+            }}
+          >
+            <Feld titel="Name" name="name" autoComplete="name" maxLength={80} defaultValue={name} required />
+          </Formular>
+        </Fenster>
+      )}
       {codes !== null && (
         <Fenster titel="Neue Backup-Codes" schliessen={() => setCodes(null)}>
           {codes === 'fragen' ? (
