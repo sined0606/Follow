@@ -20,6 +20,7 @@ export interface GegenstandDaten {
   readonly status: Status;
   /** Letzter Besitztag. Bei „aktiv“ immer null. */
   readonly enddatum: Kalendertag | null;
+  /** Was du am Ende zurückbekommen hast: Verkaufspreis bei „verkauft“, Erstattung bei „kaputt“. */
   readonly verkaufspreisCent: number | null;
   readonly notiz: string;
 }
@@ -49,6 +50,8 @@ export function pruefeGegenstand(daten: GegenstandDaten, heute: Kalendertag): Ge
   if (status === 'verkauft') {
     if (verkaufspreisCent === null) ungueltig('Verkaufspreis fehlt');
     pruefeCent(verkaufspreisCent, 'Verkaufspreis');
+  } else if (status === 'kaputt') {
+    if (verkaufspreisCent !== null) pruefeCent(verkaufspreisCent, 'Erstattung');
   } else if (verkaufspreisCent !== null) {
     ungueltig('Verkaufspreis gibt es nur bei Status „verkauft“');
   }

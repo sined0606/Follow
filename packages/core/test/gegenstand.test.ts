@@ -52,11 +52,16 @@ describe('Gegenstand prüfen', () => {
     ['aktiv mit Verkaufspreis', { verkaufspreisCent: 5 }, 'Verkaufspreis'],
     ['verkauft ohne Enddatum', { status: 'verkauft', verkaufspreisCent: 5 }, 'Enddatum'],
     ['verkauft ohne Preis', { status: 'verkauft', enddatum: HEUTE }, 'Verkaufspreis'],
-    ['kaputt mit Verkaufspreis', { status: 'kaputt', enddatum: HEUTE, verkaufspreisCent: 5 }, 'Verkaufspreis'],
+    ['verloren mit Verkaufspreis', { status: 'verloren', enddatum: HEUTE, verkaufspreisCent: 5 }, 'Verkaufspreis'],
+    ['kaputt mit negativer Erstattung', { status: 'kaputt', enddatum: HEUTE, verkaufspreisCent: -1 }, 'Erstattung'],
     ['Ende vor Kauf', { status: 'kaputt', enddatum: tag('2025-12-31') }, 'vor dem Kaufdatum'],
     ['Ende in der Zukunft', { status: 'kaputt', enddatum: tag('2026-04-11') }, 'Zukunft'],
   ] as const)('lehnt ab: %s', (_name, teil, meldung) => {
     expect(() => pruefe(teil)).toThrow(meldung);
+  });
+
+  test('„kaputt“ darf eine Erstattung haben', () => {
+    expect(pruefe({ status: 'kaputt', enddatum: HEUTE, verkaufspreisCent: 120_00 }).verkaufspreisCent).toBe(120_00);
   });
 
   test.each(ENDE)('„%s“ mit Enddatum ist gültig', (status) => {

@@ -273,6 +273,31 @@ describe('Formular', () => {
     expect(screen.queryByLabelText('Verkaufspreis')).toBeNull();
     expect(screen.getByLabelText('Letzter Tag')).toBeTruthy();
   });
+
+  test.each([['120', 120_00], ['', null]])('Erstattung „%s“ bei „kaputt“ wird gespeichert', async (eingabe, cent) => {
+    let gesendet: unknown;
+    routen['GET /gegenstaende'] = () => [200, [details(1)]];
+    routen['PUT /gegenstaende/g1'] = (body) => {
+      gesendet = body;
+      return [200, SCHUHE];
+    };
+    routen['GET /gegenstaende/g1'] = () => [200, details(1)];
+    history.replaceState(null, '', '/gegenstand/g1/bearbeiten');
+    render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText('Status'), 'kaputt');
+    if (eingabe) await userEvent.type(screen.getByLabelText('Erstattung'), eingabe);
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toMatchObject({ status: 'kaputt', verkaufspreisCent: cent }));
+  });
+
+  test('ein alter Verkaufspreis wird nicht zur Erstattung', async () => {
+    const verkauft = { ...SCHUHE, status: 'verkauft', enddatum: '2026-02-01', verkaufspreisCent: 80_00 };
+    routen['GET /gegenstaende'] = () => [200, [details(1, { gegenstand: verkauft })]];
+    history.replaceState(null, '', '/gegenstand/g1/bearbeiten');
+    render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText('Status'), 'kaputt');
+    expect(screen.getByLabelText<HTMLInputElement>('Erstattung').value).toBe('');
+  });
 });
 
 describe('Anmelden', () => {

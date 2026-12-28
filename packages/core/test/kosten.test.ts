@@ -62,6 +62,13 @@ describe('Kennzahlen', () => {
     expect(kennzahlen(g, [], [], HEUTE).echt.gesamtCent).toBe(100_00);
   });
 
+  test('Erstattung nach einer Reklamation senkt nur die echten Kosten', () => {
+    const g = gegenstand({ restwertCent: 30_00, status: 'kaputt', enddatum: HEUTE, verkaufspreisCent: 120_00 });
+    const k = kennzahlen(g, [], [], HEUTE);
+    expect(k.echt.gesamtCent).toBe(60_00);
+    expect(k.einfach.gesamtCent).toBe(180_00);
+  });
+
   test('Verkauf mit Gewinn ergibt negative echte Kosten', () => {
     const g = gegenstand({ status: 'verkauft', enddatum: HEUTE, verkaufspreisCent: 200_00 });
     const k = kennzahlen(g, [], [], HEUTE);

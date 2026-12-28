@@ -24,6 +24,7 @@ export const betragOderLeer = (formular: HTMLFormElement, name: string, titel: s
 function Eingaben({ g, kategorien }: { g?: Gegenstand; kategorien: string[] }) {
   const [status, setStatus] = useState<Status>(g?.status ?? 'aktiv');
   const id = useId();
+  const bisher = (fuer: Status) => (g?.status === fuer ? g.verkaufspreisCent : null);
   const zurueck = g ? `/gegenstand/${g.id}` : '/';
 
   async function senden(f: HTMLFormElement) {
@@ -35,7 +36,12 @@ function Eingaben({ g, kategorien }: { g?: Gegenstand; kategorien: string[] }) {
       restwertCent: betragOderLeer(f, 'restwert', 'Restwert'),
       status,
       enddatum: status === 'aktiv' ? null : wert(f, 'enddatum'),
-      verkaufspreisCent: status === 'verkauft' ? betrag(f, 'verkaufspreis', 'Verkaufspreis') : null,
+      verkaufspreisCent:
+        status === 'verkauft'
+          ? betrag(f, 'verkaufspreis', 'Verkaufspreis')
+          : status === 'kaputt'
+            ? betragOderLeer(f, 'erstattung', 'Erstattung')
+            : null,
       notiz: wert(f, 'notiz'),
     };
     const { id: gespeichert } = g ? await api.aendern(g.id, daten) : await api.anlegen(daten);
@@ -75,7 +81,10 @@ function Eingaben({ g, kategorien }: { g?: Gegenstand; kategorien: string[] }) {
           <div className="paar">
             <Feld titel="Letzter Tag" name="enddatum" type="date" max={heute()} defaultValue={g?.enddatum ?? heute()} required />
             {status === 'verkauft' && (
-              <Feld titel="Verkaufspreis" name="verkaufspreis" inputMode="decimal" placeholder="0,00" defaultValue={centAlsEingabe(g?.verkaufspreisCent ?? null)} required />
+              <Feld titel="Verkaufspreis" name="verkaufspreis" inputMode="decimal" placeholder="0,00" defaultValue={centAlsEingabe(bisher('verkauft'))} required />
+            )}
+            {status === 'kaputt' && (
+              <Feld titel="Erstattung" name="erstattung" inputMode="decimal" placeholder="0,00" defaultValue={centAlsEingabe(bisher('kaputt'))} hinweis="Falls du nach einer Reklamation Geld zurückbekommen hast." />
             )}
           </div>
         )}

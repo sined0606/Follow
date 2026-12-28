@@ -59,6 +59,7 @@ function abzug(gegenstand: Gegenstand): number {
     case 'aktiv':
       return gegenstand.restwertCent ?? 0;
     case 'verkauft':
+    case 'kaputt':
       return gegenstand.verkaufspreisCent ?? 0;
     default:
       return 0;
