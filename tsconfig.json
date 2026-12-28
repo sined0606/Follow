@@ -44,6 +44,18 @@
       "path": "apps/web/tsconfig.test.json"
     },
     {
+      "path": "packages/adapters/home-assistant"
+    },
+    {
+      "path": "packages/adapters/home-assistant/tsconfig.test.json"
+    },
+    {
+      "path": "packages/adapters/health-connect"
+    },
+    {
+      "path": "packages/adapters/health-connect/tsconfig.test.json"
+    },
+    {
       "path": "tsconfig.werkzeuge.json"
     }
   ]
