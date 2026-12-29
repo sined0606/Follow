@@ -46,7 +46,7 @@ function details(nutzungstage: number, mehr: object = {}) {
   return {
     gegenstand: SCHUHE,
     kennzahlen: { besitztage: 100, nutzungstage, einfach: kosten, echt: kosten },
-    verliehenAn: null, nutzungen: [], verlauf: [], fristen: [], ausleihen: [], dokumente: [], ...mehr,
+    verliehenAn: null, vertrag: null, vertraege: [], preise: [], zahlungen: [], naechsteZahlung: null, nutzungen: [], verlauf: [], fristen: [], ausleihen: [], dokumente: [], ...mehr,
   };
 }
 const NUTZUNG = {
@@ -399,12 +399,27 @@ describe('Glocke', () => {
     await userEvent.click(glocke);
     const liste = screen.getByRole('region', { name: 'Benachrichtigungen' });
     expect(within(liste).getByText('Klettergurt: Zu alt')).toBeTruthy();
-    expect(within(liste).getByText(/Lebensdauer · fällig am 20\.05\.2026/)).toBeTruthy();
+    expect(within(liste).getByText('Lebensdauer · fällig am 20.05.2026')).toBeTruthy();
+    expect(within(liste).getAllByText(/20\.05\.2026/)).toHaveLength(2);
     expect(within(liste).getByText('Regenjacke: Bald zu warten')).toBeTruthy();
-    expect(within(liste).getByText(/Imprägnieren · noch 4 Nutzungen/)).toBeTruthy();
+    expect(within(liste).getByText('Imprägnieren · noch 4 Nutzungen · 20.05.2026')).toBeTruthy();
     expect(within(liste).queryByRole('button', { name: /lösch/i })).toBeNull();
     expect(gelesen).toEqual([]);
     expect(punkt()).toBeTruthy();
+  });
+
+  test.each<[string, string, object]>([
+    ['Klettergurt: Zu alt', 'rot', {}],
+    ['Klettergurt: Zu warten', 'orange', { art: 'wartung' }],
+    ['Klettergurt: Bald zu alt', 'blau', { zustand: 'bald' }],
+    ['Klettergurt: Bald kündigen', 'orange', { art: 'kuendigen', zustand: 'bald' }],
+    ['Klettergurt: Läuft bald ab', 'blau', { art: 'ablauf', zustand: 'bald' }],
+  ])('%s hat ein Symbol in %s', async (text, ton, teil) => {
+    starte({ ...NACHRICHT, ...teil });
+    await userEvent.click(await screen.findByRole('button', { name: /1 ungelesen/ }));
+    const symbol = screen.getByText(text).closest('li')?.querySelector('.ton');
+    expect(symbol?.classList.contains(ton)).toBe(true);
+    expect(symbol?.querySelector('svg')).toBeTruthy();
   });
 
   test('einzeln und alle als gelesen bestätigen, die Einträge bleiben', async () => {
@@ -449,6 +464,214 @@ describe('Glocke', () => {
     await userEvent.click(glocke);
     await userEvent.click(await screen.findByText('Wanderschuhe'));
     expect(offen()).toBeNull();
+  });
+});
+
+describe('Wiederkehrendes', () => {
+  const DATEN = {
+    von: '2026-01-01', dauer: 1, einheit: 'jahre', zahlDauer: 1, zahlEinheit: 'monate',
+    betragCent: 30_00, automatisch: true, fristDauer: 1, fristEinheit: 'monate', vorwarnTage: 30,
+  };
+  const VERTRAG = { ...DATEN, id: 'v1', bis: null };
+  const STAND = {
+    laeuftBis: '2026-12-31', verlaengertSich: true, gekuendigt: false, abgelaufen: false,
+    kuendigenBis: '2026-11-30', kuendbarZum: '2026-12-31',
+  };
+  const BEENDET = { ...STAND, verlaengertSich: false, kuendigenBis: null, kuendbarZum: null };
+  const studio = (mehr: object = {}) =>
+    details(2, {
+      gegenstand: { ...SCHUHE, name: 'Studio', kaufpreisCent: 30_00 },
+      vertrag: STAND, vertraege: [VERTRAG],
+      zahlungen: [
+        { von: '2026-02-01', bis: '2026-02-28', betragCent: 30_00 },
+        { von: '2026-01-01', bis: '2026-01-31', betragCent: 30_00 },
+      ],
+      naechsteZahlung: { von: '2026-03-01', bis: '2026-03-31', betragCent: 30_00 },
+      ...mehr,
+    });
+  let gesendet: unknown;
+  const fange = (route: string, status = 200) => {
+    routen[route] = (body) => {
+      gesendet = body ?? 'leer';
+      return [status, { id: 'g1' }];
+    };
+  };
+  const zeige = async (mehr: object = {}) => {
+    gesendet = undefined;
+    routen['GET /gegenstaende/g1'] = () => [200, studio(mehr)];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await screen.findByText('Vertrag');
+  };
+  const klick = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
+  const setze = async (feld: string, text: string) => {
+    await userEvent.clear(screen.getByLabelText(feld));
+    if (text) await userEvent.type(screen.getByLabelText(feld), text);
+  };
+
+  test('beim Anlegen: „Einmalig“ ist gewählt, „Wiederkehrend“ fragt nach Preis und Laufzeit', async () => {
+    routen['GET /gegenstaende'] = () => [200, []];
+    fange('POST /vertraege', 201);
+    routen['GET /gegenstaende/g1'] = () => [200, studio()];
+    history.replaceState(null, '', '/neu');
+    render(<App />);
+    expect((await screen.findByRole('button', { name: 'Einmalig' })).getAttribute('aria-pressed')).toBe('true');
+    await userEvent.type(screen.getByLabelText('Name'), 'Studio');
+    await klick('Wiederkehrend');
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Studio');
+    for (const weg of ['Kaufpreis', 'Restwert', 'Status']) expect(screen.queryByLabelText(weg)).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('Erinnern, Tage vorher').value).toBe('');
+    await userEvent.selectOptions(screen.getByLabelText('Laufzeit: Einheit'), 'jahre');
+    expect(screen.getByLabelText<HTMLInputElement>('Erinnern, Tage vorher').value).toBe('30');
+    await userEvent.type(screen.getByLabelText('Preis pro Monat'), '30');
+    await setze('Beginn', '2026-01-01');
+    await setze('Kündigungsfrist', '1');
+    await klick('Speichern');
+    await waitFor(() => expect(gesendet).toEqual({ name: 'Studio', kategorie: '', notiz: '', vertrag: DATEN }));
+    expect(location.pathname).toBe('/gegenstand/g1');
+  });
+
+  test('ohne Verlängerung gibt es keine Kündigungsfrist', async () => {
+    routen['GET /gegenstaende'] = () => [200, []];
+    fange('POST /vertraege', 201);
+    history.replaceState(null, '', '/neu');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Wiederkehrend' }));
+    await userEvent.click(screen.getByLabelText('Verlängert sich automatisch'));
+    expect(screen.queryByLabelText('Kündigungsfrist')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Name'), 'Karte');
+    await userEvent.selectOptions(screen.getByLabelText('Laufzeit: Einheit'), 'jahre');
+    await userEvent.selectOptions(screen.getByLabelText('Zahlung alle: Einheit'), 'jahre');
+    await userEvent.type(screen.getByLabelText('Preis pro Jahr'), '365');
+    await klick('Speichern');
+    await waitFor(() =>
+      expect(gesendet).toMatchObject({
+        vertrag: { betragCent: 365_00, zahlDauer: 1, zahlEinheit: 'jahre', automatisch: false, fristDauer: null, fristEinheit: null, vorwarnTage: 30 },
+      }),
+    );
+  });
+
+  test('beim Bearbeiten stehen nur Name, Kategorie und Notiz da', async () => {
+    routen['GET /gegenstaende'] = () => [200, [studio()]];
+    fange('PUT /gegenstaende/g1');
+    history.replaceState(null, '', '/gegenstand/g1/bearbeiten');
+    render(<App />);
+    await screen.findByLabelText('Name');
+    await setze('Name', 'Halle');
+    for (const weg of ['Kaufpreis', 'Restwert', 'Status', 'Beginn']) expect(screen.queryByLabelText(weg)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Wiederkehrend' })).toBeNull();
+    await klick('Speichern');
+    await waitFor(() => expect(gesendet).toMatchObject({ name: 'Halle', kaufpreisCent: 30_00, status: 'aktiv' }));
+  });
+
+  test('Detailseite zeigt Stand und nächste Zahlung, ohne Warnungen und Ausleihen', async () => {
+    await zeige();
+    expect(screen.getByText('Läuft bis 31.12.2026, verlängert sich dann')).toBeTruthy();
+    expect(screen.getByText('Kündigen bis 30.11.2026')).toBeTruthy();
+    expect(screen.getByText(/Nächste Zahlung am 01\.03\.2026/)).toBeTruthy();
+    expect(screen.getByText(/30,00.€ jeden Monat · Laufzeit 1 Jahr/)).toBeTruthy();
+    expect(screen.getByText('An 2 von 100 bezahlten Tagen genutzt')).toBeTruthy();
+    expect(screen.queryByText('Warnungen')).toBeNull();
+    expect(screen.queryByText(/Kaufpreis/)).toBeNull();
+    await klick('Verlauf');
+    expect(screen.getByText('Pflege und Folgekosten')).toBeTruthy();
+    expect(screen.queryByText('Ausleihen')).toBeNull();
+  });
+
+  test('kündigen schlägt das nächste Ende vor, zurücknehmen geht', async () => {
+    fange('POST /vertraege/v1/kuendigung');
+    await zeige();
+    await klick('Kündigen');
+    expect(screen.getByLabelText<HTMLInputElement>('Letzter Tag').value).toBe('2026-12-31');
+    await klick('Kündigung eintragen');
+    await waitFor(() => expect(gesendet).toEqual({ zum: '2026-12-31' }));
+    cleanup();
+    fange('DELETE /vertraege/v1/kuendigung');
+    await zeige({ vertrag: { ...BEENDET, gekuendigt: true }, vertraege: [{ ...VERTRAG, bis: '2026-12-31' }] });
+    expect(screen.getByText('Gekündigt, läuft bis 31.12.2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kündigen' })).toBeNull();
+    await klick('Kündigung zurücknehmen');
+    await waitFor(() => expect(gesendet).toBe('leer'));
+  });
+
+  test('neuer Preis gilt ab der nächsten Zahlung und lässt sich entfernen', async () => {
+    fange('POST /gegenstaende/g1/preise', 201);
+    routen['DELETE /preise/p1'] = () => [204];
+    await zeige({ preise: [{ id: 'p1', ab: '2026-03-01', betragCent: 35_00, einmalig: false }] });
+    expect(screen.getByText(/35,00.€ ab 01\.03\.2026/)).toBeTruthy();
+    await klick('Preis entfernen');
+    await waitFor(() => expect(anfragen).toContain('DELETE /preise/p1'));
+    await klick('Neuer Preis');
+    expect(screen.getByLabelText<HTMLInputElement>('Gilt ab').value).toBe('2026-03-01');
+    await userEvent.type(screen.getByLabelText('Preis pro Monat'), '40');
+    await klick('Speichern');
+    await waitFor(() => expect(gesendet).toEqual({ ab: '2026-03-01', betragCent: 40_00, einmalig: false }));
+  });
+
+  test('einzelne Zahlung korrigieren und die Korrektur zurücknehmen', async () => {
+    fange('POST /gegenstaende/g1/preise', 201);
+    routen['DELETE /preise/p2'] = () => [204];
+    await zeige({ preise: [{ id: 'p2', ab: '2026-01-01', betragCent: 10_00, einmalig: true }] });
+    await klick(/01\.02\.2026 – 28\.02\.2026/);
+    expect(screen.queryByRole('button', { name: 'Korrektur zurücknehmen' })).toBeNull();
+    await setze('Betrag', '0');
+    await klick('Speichern');
+    await waitFor(() => expect(gesendet).toEqual({ ab: '2026-02-01', betragCent: 0, einmalig: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await klick(/01\.01\.2026 – 31\.01\.2026/);
+    await klick('Korrektur zurücknehmen');
+    await waitFor(() => expect(anfragen).toContain('DELETE /preise/p2'));
+  });
+
+  test('abgelaufen: kein „Heute benutzt“, verlängern beginnt am Tag danach', async () => {
+    fange('POST /gegenstaende/g1/vertraege', 201);
+    const karte = { ...VERTRAG, automatisch: false, fristDauer: null, fristEinheit: null, bis: '2026-12-31' };
+    await zeige({ vertrag: { ...BEENDET, abgelaufen: true }, vertraege: [karte], naechsteZahlung: null });
+    expect(screen.getByText('Abgelaufen am 31.12.2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Heute benutzt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Neuer Preis' })).toBeNull();
+    await klick('Verlängern');
+    expect(screen.getByLabelText<HTMLInputElement>('Beginn').value).toBe('2027-01-01');
+    await klick('Speichern');
+    await waitFor(() =>
+      expect(gesendet).toEqual({ ...DATEN, von: '2027-01-01', automatisch: false, fristDauer: null, fristEinheit: null }),
+    );
+  });
+
+  test('Vertrag ändern, die letzte Verlängerung lässt sich löschen, der erste nicht', async () => {
+    fange('PUT /vertraege/v1');
+    routen['DELETE /vertraege/v2'] = () => [204];
+    await zeige({
+      vertraege: [{ ...VERTRAG, id: 'v2', von: '2027-01-01' }, { ...VERTRAG, bis: '2026-12-31' }],
+    });
+    await klick(/01\.01\.2026 – 31\.12\.2026/);
+    expect(screen.queryByRole('button', { name: 'Verlängerung löschen' })).toBeNull();
+    await setze('Preis pro Monat', '31');
+    await klick('Speichern');
+    await waitFor(() => expect(gesendet).toEqual({ ...DATEN, betragCent: 31_00 }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await klick(/seit 01\.01\.2027/);
+    await klick('Verlängerung löschen');
+    await waitFor(() => expect(anfragen).toContain('DELETE /vertraege/v2'));
+  });
+
+  test('Übersicht: markiert die Kündigungsfrist, Abgelaufenes steht unter „Nicht mehr da“', async () => {
+    const alt = studio({ gegenstand: { ...SCHUHE, id: 'g2', name: 'Alte Karte' }, vertrag: { ...BEENDET, abgelaufen: true } });
+    routen['GET /gegenstaende'] = () => [200, [studio(), alt]];
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /hinweise'] = () => [200, [{
+      kennung: 'k', gegenstandId: 'g1', gegenstandName: 'Studio', titel: 'Kündigungsfrist', art: 'kuendigen',
+      zustand: 'bald', faelligAm: '2026-11-30', nochNutzungen: null,
+    }]];
+    render(<App />);
+    expect(await screen.findByText('Kündigen bis 30.11.2026')).toBeTruthy();
+    expect(screen.queryByText('Alte Karte')).toBeNull();
+    await klick('Pro Tag');
+    expect(screen.getByText(/100 Tage bezahlt/)).toBeTruthy();
+    await klick('Nicht mehr da');
+    expect(screen.getByText('Alte Karte')).toBeTruthy();
+    expect(screen.getByText(/abgelaufen/)).toBeTruthy();
+    expect(screen.queryByText('Studio')).toBeNull();
   });
 });
 

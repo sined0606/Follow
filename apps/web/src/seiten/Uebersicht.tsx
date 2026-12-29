@@ -1,19 +1,21 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { useState } from 'react';
-import { api, type AusloeserEintrag, type Hinweis, type Uebersicht as Eintrag } from '../api.ts';
+import { api, istDa, type AusloeserEintrag, type Hinweis, type Uebersicht as Eintrag } from '../api.ts';
 import { Auswahl, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
-import { tageText } from '../format.ts';
+import { datumText, tageText } from '../format.ts';
 import { Link } from '../router.tsx';
 import { sortiere, type Kennzahl, type Richtung } from '../sortierung.ts';
 import { Marke } from './DetailFristen.tsx';
 
 function Zeile({ eintrag, nach, faellig }: { eintrag: Eintrag; nach: Kennzahl; faellig: Hinweis[] }) {
-  const { gegenstand: g, kennzahlen: k, verliehenAn } = eintrag;
+  const { gegenstand: g, kennzahlen: k, verliehenAn, vertrag } = eintrag;
   const info = [
     g.status !== 'aktiv' && g.status,
+    vertrag?.abgelaufen && 'abgelaufen',
+    vertrag?.gekuendigt && !vertrag.abgelaufen && `gekündigt zum ${datumText(vertrag.laeuftBis)}`,
     verliehenAn !== null && g.status === 'aktiv' && `ausgeliehen an ${verliehenAn}`,
     g.kategorie,
-    nach === 'proBesitztag' && `${tageText(k.besitztage)} in Besitz`,
+    nach === 'proBesitztag' && `${tageText(k.besitztage)} ${vertrag ? 'bezahlt' : 'in Besitz'}`,
     nach === 'proNutzungstag' && k.nutzungstage > 0 && `${tageText(k.nutzungstage)} genutzt`,
   ].filter(Boolean);
   return (
@@ -22,9 +24,11 @@ function Zeile({ eintrag, nach, faellig }: { eintrag: Eintrag; nach: Kennzahl; f
         <span className="wer">
           <strong>{g.name}</strong>
           <small>{info.join(' · ')}</small>
-          {[...new Set(faellig.map((h) => h.art))].map((art) => (
-            <Marke key={art} art={art} />
-          ))}
+          {faellig
+            .filter((h, i) => faellig.findIndex((x) => x.art === h.art) === i)
+            .map((h) => (
+              <Marke key={h.art} h={h} />
+            ))}
         </span>
         <Preisschild anteil={k.echt[nach]} einheit={nach === 'proNutzungstag' ? 'pro Nutzung' : 'pro Tag'} />
       </Link>
@@ -92,7 +96,9 @@ export function Uebersicht() {
   }
 
   const sortiert = sortiere(gegenstaende, nach, richtung);
-  const gezeigt = sortiert.filter((u) => (u.gegenstand.status === 'aktiv') === (bestand === 'aktiv'));
+  const gezeigt = sortiert.filter((u) => istDa(u) === (bestand === 'aktiv'));
+  // Vorwarnungen stehen nur in der Glocke, Verträge kennen aber nichts anderes.
+  const markiert = hinweise.filter((h) => h.zustand === 'faellig' || h.art === 'kuendigen' || h.art === 'ablauf');
   const Pfeil = richtung === 'teuer' ? ArrowDownWideNarrow : ArrowUpNarrowWide;
 
   return (
@@ -119,7 +125,7 @@ export function Uebersicht() {
             key={u.gegenstand.id}
             eintrag={u}
             nach={nach}
-            faellig={hinweise.filter((h) => h.zustand === 'faellig' && h.gegenstandId === u.gegenstand.id)}
+            faellig={markiert.filter((h) => h.gegenstandId === u.gegenstand.id)}
           />
         ))}
       </ul>

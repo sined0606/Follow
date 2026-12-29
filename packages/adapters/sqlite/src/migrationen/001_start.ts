@@ -13,7 +13,7 @@ export const amGegenstand = (name: string, spalten: string[], regeln: string[] =
     ['gegenstand_id TEXT NOT NULL', ...spalten],
     [`${verweis('gegenstand_id', 'gegenstaende')} ON DELETE CASCADE`, ...regeln],
   );
-const jaNein = (spalte: string) => `${spalte} INTEGER NOT NULL CHECK (${spalte} IN (0, 1))`;
+export const jaNein = (spalte: string) => `${spalte} INTEGER NOT NULL CHECK (${spalte} IN (0, 1))`;
 
 const SCHRITTE = [
   tabelle('gegenstaende', [

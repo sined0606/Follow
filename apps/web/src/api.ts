@@ -26,11 +26,58 @@ export interface Kosten {
   proBesitztag: Anteil | null;
   proNutzungstag: Anteil | null;
 }
+export type Laufzeiteinheit = 'monate' | 'jahre';
+export interface VertragDaten {
+  von: string;
+  dauer: number;
+  einheit: Laufzeiteinheit;
+  zahlDauer: number;
+  zahlEinheit: Laufzeiteinheit;
+  /** Je Zahlung */
+  betragCent: number;
+  automatisch: boolean;
+  fristDauer: number | null;
+  fristEinheit: Einheit | null;
+  /** null erinnert nicht */
+  vorwarnTage: number | null;
+}
+export interface Vertrag extends VertragDaten {
+  id: string;
+  /** null, solange er sich automatisch verlängert */
+  bis: string | null;
+}
+export interface VertragStand {
+  laeuftBis: string;
+  verlaengertSich: boolean;
+  gekuendigt: boolean;
+  abgelaufen: boolean;
+  kuendigenBis: string | null;
+  kuendbarZum: string | null;
+}
+export interface PreisDaten {
+  ab: string;
+  betragCent: number;
+  /** Nur für die Zahlung, die an „ab“ beginnt */
+  einmalig: boolean;
+}
+export interface Preis extends PreisDaten {
+  id: string;
+}
+export interface Zahlung {
+  von: string;
+  bis: string;
+  betragCent: number;
+}
 export interface Uebersicht {
   gegenstand: Gegenstand;
   kennzahlen: { besitztage: number; nutzungstage: number; einfach: Kosten; echt: Kosten };
   verliehenAn: string | null;
+  /** null bei Einmaligem */
+  vertrag: VertragStand | null;
 }
+/** Weder verkauft, kaputt usw. noch abgelaufen */
+export const istDa = ({ gegenstand, vertrag }: Uebersicht): boolean =>
+  gegenstand.status === 'aktiv' && !vertrag?.abgelaufen;
 export interface Nutzung {
   id: string;
   gegenstandId: string;
@@ -54,10 +101,9 @@ export const EINHEITEN = {
   jahre: ['Jahr', 'Jahre', 'jedes Jahr'],
 } as const;
 export type Einheit = keyof typeof EINHEITEN;
-export const FRISTARTEN = { alter: 'Zu alt', wartung: 'Zu warten' };
 export interface FristDaten {
   titel: string;
-  art: keyof typeof FRISTARTEN;
+  art: 'alter' | 'wartung';
   dauer: number | null;
   einheit: Einheit | null;
   nutzungen: number | null;
@@ -78,7 +124,7 @@ export interface Hinweis {
   gegenstandId: string;
   gegenstandName: string;
   titel: string;
-  art: Frist['art'];
+  art: Frist['art'] | 'kuendigen' | 'ablauf';
   zustand: 'bald' | 'faellig';
   faelligAm: string | null;
   nochNutzungen: number | null;
@@ -103,6 +149,11 @@ export interface Dokument {
   hochgeladenAm: string;
 }
 export interface Details extends Uebersicht {
+  /** Alles Neueste zuerst */
+  vertraege: Vertrag[];
+  preise: Preis[];
+  zahlungen: Zahlung[];
+  naechsteZahlung: Zahlung | null;
   nutzungen: Nutzung[];
   verlauf: Verlaufseintrag[];
   fristen: FristMitStand[];
@@ -212,6 +263,16 @@ export const api = {
   anlegen: (daten: GegenstandDaten) => rufe('POST', '/gegenstaende', daten) as Promise<Gegenstand>,
   aendern: (gId: string, daten: GegenstandDaten) => rufe('PUT', g(gId), daten) as Promise<Gegenstand>,
   loeschen: (gId: string) => rufe('DELETE', g(gId)),
+
+  wiederkehrendAnlegen: (daten: Pick<GegenstandDaten, 'name' | 'kategorie' | 'notiz'> & { vertrag: VertragDaten }) =>
+    rufe('POST', '/vertraege', daten) as Promise<Gegenstand>,
+  verlaengern: (gId: string, daten: VertragDaten) => rufe('POST', `${g(gId)}/vertraege`, daten),
+  vertragAendern: (vId: string, daten: VertragDaten) => rufe('PUT', `/vertraege/${id(vId)}`, daten),
+  vertragLoeschen: (vId: string) => rufe('DELETE', `/vertraege/${id(vId)}`),
+  kuendigen: (vId: string, zum: string) => rufe('POST', `/vertraege/${id(vId)}/kuendigung`, { zum }),
+  kuendigungZuruecknehmen: (vId: string) => rufe('DELETE', `/vertraege/${id(vId)}/kuendigung`),
+  preisSetzen: (gId: string, daten: PreisDaten) => rufe('POST', `${g(gId)}/preise`, daten),
+  preisLoeschen: (pId: string) => rufe('DELETE', `/preise/${id(pId)}`),
 
   heuteBenutzt: (gId: string) => rufe('POST', `${g(gId)}/heute-benutzt`),
   nachtragen: (gId: string, datum: string) => rufe('POST', `${g(gId)}/nutzungen`, { datum }),

@@ -27,7 +27,7 @@ describe('Besitztage', () => {
   test('im Besitz vom Kauftag bis einschließlich Endtag', () => {
     const g = gegenstand({ status: 'kaputt', enddatum: tag('2026-01-10') });
     expect(
-      ['2025-12-31', '2026-01-01', '2026-01-10', '2026-01-11'].map((t) => inBesitz(g, tag(t))),
+      ['2025-12-31', '2026-01-01', '2026-01-10', '2026-01-11'].map((t) => inBesitz(g, [], tag(t))),
     ).toEqual([false, true, true, false]);
   });
 });

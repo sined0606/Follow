@@ -39,7 +39,8 @@ export async function werteAus(
     const gegenstand = await r.gegenstaende.finde(userId, gegenstandId);
     if (!gegenstand) continue;
     const ausleihen = await r.ausleihen.fuerGegenstand(userId, gegenstandId);
-    if (verfuegbarkeit(gegenstand, ausleihen, datum) !== 'nutzbar') continue;
+    const vertraege = await r.vertraege.fuerGegenstand(userId, gegenstandId);
+    if (verfuegbarkeit(gegenstand, vertraege, ausleihen, datum) !== 'nutzbar') continue;
 
     soll.add(zuordnung.id);
     if (vorhanden.some((n) => n.zuordnungId === zuordnung.id)) continue;

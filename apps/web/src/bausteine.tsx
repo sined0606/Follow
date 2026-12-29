@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ApiFehler, type Anteil } from './api.ts';
-import { kostenText } from './format.ts';
+import { centAusText, kostenText } from './format.ts';
 
 export const fehlerText = (fehler: unknown): string =>
   fehler instanceof ApiFehler ? fehler.message : 'Etwas ist schiefgelaufen';
@@ -187,6 +187,17 @@ export function wert(formular: HTMLFormElement, name: string): string {
   const eintrag = new FormData(formular).get(name);
   return typeof eintrag === 'string' ? eintrag.trim() : '';
 }
+
+export const zahlOderLeer = (formular: HTMLFormElement, name: string): number | null =>
+  wert(formular, name) === '' ? null : Number(wert(formular, name));
+
+export function betrag(formular: HTMLFormElement, name: string, titel: string): number {
+  const cent = centAusText(wert(formular, name));
+  if (cent === null) throw new Eingabefehler(`${titel}: bitte einen Betrag wie 45,90 eingeben`);
+  return cent;
+}
+export const betragOderLeer = (formular: HTMLFormElement, name: string, titel: string): number | null =>
+  wert(formular, name) === '' ? null : betrag(formular, name, titel);
 
 /** Formular mit Fehlerzeile. Solange es sendet, ist der Knopf gesperrt. */
 export function Formular({

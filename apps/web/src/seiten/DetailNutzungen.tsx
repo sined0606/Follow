@@ -38,7 +38,9 @@ export function Nutzungen({ d, neuLaden }: AbschnittProps) {
   const { versuche } = useMelder();
   const [alle, setAlle] = useState(false);
   const [offen, setOffen] = useState<Nutzung | 'nachtragen' | null>(null);
-  const { gegenstand: g, nutzungen } = d;
+  const { gegenstand: g, nutzungen, vertrag } = d;
+  const letzterTag = g.enddatum ?? (vertrag?.abgelaufen ? vertrag.laeuftBis : heute());
+  const abWann = `Ab dem ${vertrag ? 'Beginn' : 'Kaufdatum'} ${datumText(g.kaufdatum)}.`;
   const fertig = async () => {
     setOffen(null);
     await neuLaden();
@@ -83,7 +85,7 @@ export function Nutzungen({ d, neuLaden }: AbschnittProps) {
               await fertig();
             }}
           >
-            <Feld titel="Tag" name="datum" type="date" min={g.kaufdatum} max={g.enddatum ?? heute()} defaultValue={g.enddatum ?? heute()} hinweis={`Ab dem Kaufdatum ${datumText(g.kaufdatum)}. Stimmt es nicht, ändere es über den Stift oben.`} required />
+            <Feld titel="Tag" name="datum" type="date" min={g.kaufdatum} max={letzterTag} defaultValue={letzterTag} hinweis={`${abWann} Stimmt es nicht, ändere es ${vertrag ? 'unter „Vertrag“' : 'über den Stift oben'}.`} required />
           </Formular>
         </Fenster>
       )}

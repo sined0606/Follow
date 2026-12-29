@@ -1,18 +1,26 @@
-import { Bell, Check } from 'lucide-react';
+import { Bell, CalendarX, Check, Clock, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { api, type Benachrichtigung } from './api.ts';
+import { api, type Benachrichtigung, type Hinweis } from './api.ts';
 import { useLaden, useMelder } from './bausteine.tsx';
-import { benachrichtigungText, zeitpunktText } from './format.ts';
+import { benachrichtigungText, tonVon } from './format.ts';
 import { Link, usePfad } from './router.tsx';
+
+const SYMBOLE: Record<Hinweis['art'], LucideIcon> = { alter: TriangleAlert, wartung: Wrench, kuendigen: CalendarX, ablauf: Clock };
 
 function Eintrag({ b, bestaetige }: { b: Benachrichtigung; bestaetige: () => void }) {
   const { was, wann } = benachrichtigungText(b);
+  const ton = tonVon(b);
+  const Symbol = ton === 'blau' ? Clock : SYMBOLE[b.art];
   const inhalt = (
-    <span>
-      {was}
-      <small>{wann}</small>
-      <small>{zeitpunktText(b.entstandenAm)}</small>
-    </span>
+    <>
+      <span className={`ton ${ton}`}>
+        <Symbol aria-hidden size={18} />
+      </span>
+      <span className="wer">
+        {was}
+        <small>{wann}</small>
+      </span>
+    </>
   );
   return (
     <li className={b.gelesen ? '' : 'ungelesen'}>

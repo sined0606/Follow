@@ -11,7 +11,9 @@ import type {
   GegenstandUebersicht,
   Hinweis,
   Nutzung,
+  Preis,
   Verlaufseintrag,
+  Vertrag,
 } from '@follow/core';
 
 // Jedes Feld steht einzeln da: userId und rohdaten verlassen den Server nie.
@@ -67,6 +69,28 @@ export const fristAntwort = (f: Frist) => ({
   vorwarnTage: f.vorwarnTage,
 });
 
+export const vertragAntwort = (v: Vertrag) => ({
+  id: v.id,
+  von: v.von,
+  bis: v.bis,
+  dauer: v.dauer,
+  einheit: v.einheit,
+  zahlDauer: v.zahlDauer,
+  zahlEinheit: v.zahlEinheit,
+  betragCent: v.betragCent,
+  automatisch: v.automatisch,
+  fristDauer: v.fristDauer,
+  fristEinheit: v.fristEinheit,
+  vorwarnTage: v.vorwarnTage,
+});
+
+export const preisAntwort = (p: Preis) => ({
+  id: p.id,
+  ab: p.ab,
+  betragCent: p.betragCent,
+  einmalig: p.einmalig,
+});
+
 export const hinweisAntwort = (h: Hinweis) => ({
   kennung: h.kennung,
   gegenstandId: h.gegenstandId,
@@ -112,12 +136,17 @@ export const uebersichtAntwort = (u: GegenstandUebersicht) => ({
   gegenstand: gegenstandAntwort(u.gegenstand),
   kennzahlen: u.kennzahlen,
   verliehenAn: u.verliehenAn,
+  vertrag: u.vertrag,
 });
 
 export const detailsAntwort = (d: GegenstandDetails) => ({
   ...uebersichtAntwort(d),
   nutzungen: d.nutzungen.map(nutzungAntwort),
   verlauf: d.verlauf.map(verlaufAntwort),
+  vertraege: d.vertraege.map(vertragAntwort),
+  preise: d.preise.map(preisAntwort),
+  zahlungen: d.zahlungen,
+  naechsteZahlung: d.naechsteZahlung,
   fristen: d.fristen.map(({ frist, stand }) => ({ frist: fristAntwort(frist), stand })),
   ausleihen: d.ausleihen.map(ausleiheAntwort),
   dokumente: d.dokumente.map(dokumentAntwort),

@@ -7,6 +7,7 @@ import { fristen } from './use-cases/fristen.ts';
 import { gegenstaende } from './use-cases/gegenstaende.ts';
 import { hinweise } from './use-cases/hinweise.ts';
 import { nutzungen } from './use-cases/nutzungen.ts';
+import { vertraege } from './use-cases/vertraege.ts';
 import { verlauf } from './use-cases/verlauf.ts';
 
 /** Die komplette Fachlogik. Der Server gibt Speicher, Uhr und IDs hinein. */
@@ -17,6 +18,7 @@ export function erstelleFollow(umgebung: Umgebung) {
     fristen: fristen(umgebung),
     hinweise: hinweise(umgebung),
     benachrichtigungen: benachrichtigungen(umgebung),
+    vertraege: vertraege(umgebung),
     dokumente: dokumente(umgebung),
     nutzungen: nutzungen(umgebung),
     ausleihen: ausleihen(umgebung),

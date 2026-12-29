@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { api, type AusloeserEintrag, type Gegenstand } from '../api.ts';
+import { api, istDa, type AusloeserEintrag, type Gegenstand } from '../api.ts';
 import { Feld, Fenster, Formular, Ladezustand, useLaden, useMelder, wert } from '../bausteine.tsx';
 import { gehe } from '../router.tsx';
 
@@ -48,11 +48,11 @@ function Bearbeiten({ eintrag, gegenstaende, fertig }: { eintrag: AusloeserEintr
 export function AusloeserSeite({ neu = false }: { neu?: boolean }) {
   const { daten, fehler, neuLaden } = useLaden(async () => {
     const [ausloeser, uebersicht] = await Promise.all([api.ausloeser(), api.uebersicht()]);
-    return { ausloeser, alle: uebersicht.map((u) => u.gegenstand) };
+    return { ausloeser, alle: uebersicht.map((u) => u.gegenstand), waehlbar: uebersicht.filter(istDa).map((u) => u.gegenstand) };
   });
   const [offen, setOffen] = useState<AusloeserEintrag | null>(null);
   if (!daten) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
-  const { ausloeser, alle } = daten;
+  const { ausloeser, alle, waehlbar } = daten;
   const schliessen = () => {
     setOffen(null);
     if (neu) gehe('/ausloeser', { ersetzen: true });
@@ -85,7 +85,7 @@ export function AusloeserSeite({ neu = false }: { neu?: boolean }) {
         <Fenster titel={neu ? 'Neuer Auslöser' : 'Auslöser bearbeiten'} schliessen={schliessen}>
           <Bearbeiten
             eintrag={neu ? null : offen}
-            gegenstaende={alle.filter((g) => g.status === 'aktiv')}
+            gegenstaende={waehlbar}
             fertig={async () => {
               schliessen();
               await neuLaden();

@@ -7,6 +7,7 @@ Follow zeigt, was teure Dinge wirklich kosten: pro Tag im Besitz und pro Nutzung
 - Mehrere Personen auf einer Instanz, Daten strikt getrennt
 - Reparaturen, Pflege, Dokumente, Ausleihen, Verkauf und Erstattung
 - Warnungen nach Zeit oder Nutzungen: „Klettergurt nach 10 Jahren zu alt“, „Jacke alle 50 Nutzungen imprägnieren“
+- Wiederkehrendes wie Jahreskarten, Vereinsbeiträge und Abos: Zahlweise, Laufzeit, Kündigungsfrist und Preisänderungen
 - Glocke mit allen Benachrichtigungen, ein roter Punkt zeigt Ungelesenes
 - „Auslöser“: Ein Tipp auf „Wandern“ zählt Schuhe, Hose und Rucksack zusammen hoch
 - Keine Telemetrie, keine Schriften oder Skripte von fremden Servern

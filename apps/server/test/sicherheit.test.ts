@@ -25,6 +25,14 @@ async function bestand() {
     zaehltAb: '2026-01-01', zuletztErledigt: null, vorwarnTage: 30,
   };
   const fristId = (await anna('POST', `/api/gegenstaende/${gegenstand}/fristen`, frist)).json<{ id: string }>().id;
+  const vertrag = {
+    von: '2026-01-01', dauer: 1, einheit: 'jahre', zahlDauer: 1, zahlEinheit: 'jahre', betragCent: 1,
+    automatisch: true, fristDauer: null, fristEinheit: null, vorwarnTage: null,
+  };
+  const abo = (await anna('POST', '/api/vertraege', { name: 'Abo', kategorie: '', notiz: '', vertrag })).json<{ id: string }>().id;
+  const vertragId = (await anna('GET', `/api/gegenstaende/${abo}`)).json<{ vertraege: { id: string }[] }>().vertraege[0]?.id ?? '';
+  const preis = { ab: '2026-01-01', betragCent: 2, einmalig: true };
+  const preisId = (await anna('POST', `/api/gegenstaende/${abo}/preise`, preis)).json<{ id: string }>().id;
   const ausleihe = (
     await anna('POST', `/api/gegenstaende/${gegenstand}/ausleihen`, {
       anWen: 'Ben',
@@ -32,7 +40,7 @@ async function bestand() {
     })
   ).json<{ id: string }>().id;
   const dokument = (await hochladen(gegenstand)).json<{ id: string }>().id;
-  return { ...app, gegenstand, ausloeser, ausloesung, nutzung, verlauf, eintrag, frist, fristId, ausleihe, dokument };
+  return { ...app, gegenstand, ausloeser, ausloesung, nutzung, verlauf, eintrag, frist, fristId, vertrag, abo, vertragId, preis, preisId, ausleihe, dokument };
 }
 
 const OFFEN = [
@@ -117,6 +125,7 @@ describe('Trennung der Nutzer', () => {
     const { anna, bea, gegenstand, ausloeser, verlauf, ausleihe, dokument } = a;
     const stand = async () => ({
       details: (await anna('GET', `/api/gegenstaende/${gegenstand}`)).json<unknown>(),
+      abo: (await anna('GET', `/api/gegenstaende/${a.abo}`)).json<unknown>(),
       ausloeser: (await anna('GET', '/api/ausloeser')).json<unknown>(),
       benachrichtigungen: (await anna('GET', '/api/benachrichtigungen')).json<unknown>(),
       dateien: a.dateien.anzahl(),
@@ -150,6 +159,13 @@ describe('Trennung der Nutzer', () => {
       await bea('PUT', `/api/fristen/${a.fristId}`, a.frist),
       await bea('POST', `/api/fristen/${a.fristId}/erledigt`, { datum: '2026-04-10', betragCent: null }),
       await bea('DELETE', `/api/fristen/${a.fristId}`),
+      await bea('POST', `/api/gegenstaende/${a.abo}/vertraege`, a.vertrag),
+      await bea('PUT', `/api/vertraege/${a.vertragId}`, a.vertrag),
+      await bea('DELETE', `/api/vertraege/${a.vertragId}`),
+      await bea('POST', `/api/vertraege/${a.vertragId}/kuendigung`, { zum: '2026-12-31' }),
+      await bea('DELETE', `/api/vertraege/${a.vertragId}/kuendigung`),
+      await bea('POST', `/api/gegenstaende/${a.abo}/preise`, a.preis),
+      await bea('DELETE', `/api/preise/${a.preisId}`),
       await bea('POST', `${g}/ausleihen`, { anWen: 'Eve', von: '2026-04-10' }),
       await bea('POST', `/api/ausleihen/${ausleihe}/zurueck`, { zurueckAm: '2026-04-10' }),
       await bea('DELETE', `/api/ausleihen/${ausleihe}`),
@@ -196,6 +212,12 @@ describe('Antworten', () => {
       await anna('POST', `${g}/heute-benutzt`),
       await anna('POST', `${g}/nutzungen`, { datum: '2026-03-01' }),
       await anna('GET', '/api/hinweise'),
+      await anna('GET', `/api/gegenstaende/${a.abo}`),
+      await anna('POST', '/api/vertraege', { name: 'x', kategorie: '', notiz: '', vertrag: a.vertrag }),
+      await anna('PUT', `/api/vertraege/${a.vertragId}`, a.vertrag),
+      await anna('POST', `/api/gegenstaende/${a.abo}/preise`, a.preis),
+      await anna('POST', `/api/vertraege/${a.vertragId}/kuendigung`, { zum: '2026-03-31' }),
+      await anna('POST', `/api/gegenstaende/${a.abo}/vertraege`, { ...a.vertrag, von: '2026-04-01' }),
       await anna('GET', '/api/benachrichtigungen'),
       await anna('POST', `${g}/fristen`, a.frist),
       await anna('PUT', `/api/fristen/${a.fristId}`, a.frist),

@@ -53,6 +53,8 @@ export function speicherImArbeitsspeicher(): Speicher {
     gegenstaende: new Tabelle<Satz<'gegenstaende'>>(),
     verlauf: new Tabelle<Satz<'verlauf'>>(),
     dokumente: new Tabelle<Satz<'dokumente'>>(),
+    vertraege: new Tabelle<Satz<'vertraege'>>(),
+    preise: new Tabelle<Satz<'preise'>>((p) => schluessel(p.gegenstandId, p.ab, String(p.einmalig))),
     fristen: new Tabelle<Satz<'fristen'>>(),
     ausleihen: new Tabelle<Satz<'ausleihen'>>((a) => (a.zurueckAm === null ? a.gegenstandId : null)),
     nutzungen: new Tabelle<Satz<'nutzungen'>>((n) =>
@@ -66,7 +68,7 @@ export function speicherImArbeitsspeicher(): Speicher {
     verknuepfungen: new Tabelle<Satz<'verknuepfungen'>>((v) => schluessel(v.quelle, v.signal)),
     ausloesungen: new Tabelle<Satz<'ausloesungen'>>((a) => schluessel(a.quelle, a.externeId)),
   };
-  const amGegenstand = [t.verlauf, t.dokumente, t.fristen, t.ausleihen, t.nutzungen, t.zuordnungen] as const;
+  const amGegenstand = [t.verlauf, t.dokumente, t.vertraege, t.preise, t.fristen, t.ausleihen, t.nutzungen, t.zuordnungen] as const;
 
   const ablage = <T extends Zeile>(tabelle: Tabelle<T>) => ({
     finde: async (userId: string, id: string) => tabelle.finde(userId, id),
@@ -98,6 +100,8 @@ export function speicherImArbeitsspeicher(): Speicher {
     },
     verlauf: jeGegenstand(t.verlauf),
     dokumente: jeGegenstand(t.dokumente),
+    vertraege: jeGegenstand(t.vertraege),
+    preise: jeGegenstand(t.preise),
     fristen: jeGegenstand(t.fristen),
     ausleihen: jeGegenstand(t.ausleihen),
     nutzungen: {

@@ -11,8 +11,9 @@ import { nutzungstage, type Nutzung } from '../domain/nutzung.ts';
 import { ungueltig } from '../domain/pruefen.ts';
 import { pruefeVerlaufseintrag } from '../domain/verlauf.ts';
 import type { Umgebung } from '../ports/umgebung.ts';
+import type { Vertrag } from '../domain/vertrag.ts';
 import type { Kalendertag } from '../time/kalender.ts';
-import { gefunden, heuteInBerlin } from './gemeinsam.ts';
+import { gefunden, heuteInBerlin, nichtDa } from './gemeinsam.ts';
 
 export interface FristMitStand {
   readonly frist: Frist;
@@ -23,13 +24,14 @@ export interface FristMitStand {
 export function mitStand(
   gegenstand: Gegenstand,
   frist: Frist,
+  vertraege: readonly Vertrag[],
   nutzungen: readonly Nutzung[],
   heute: Kalendertag,
 ): FristMitStand {
   const aktiv = gegenstand.status === 'aktiv';
   return {
     frist,
-    stand: aktiv ? fristStand(frist, nutzungstage(gegenstand, nutzungen), heute) : null,
+    stand: aktiv ? fristStand(frist, nutzungstage(gegenstand, vertraege, nutzungen), heute) : null,
   };
 }
 
@@ -68,7 +70,8 @@ export function fristen({ speicher, uhr, ids }: Umgebung) {
           throw new FachFehler('konflikt', 'Für diesen Tag oder später ist es schon erledigt');
         }
         const gegenstand = await gefunden(r.gegenstaende.finde(userId, gegenstandId), 'Gegenstand');
-        if (!inBesitz(gegenstand, datum)) ungueltig('Gegenstand war an diesem Tag nicht in Besitz');
+        const vertraege = await r.vertraege.fuerGegenstand(userId, gegenstandId);
+        if (!inBesitz(gegenstand, vertraege, datum)) ungueltig(nichtDa(vertraege));
 
         const frist = { ...alt, ...pruefeFrist({ ...alt, zuletztErledigt: datum }, heute) };
         const eintrag = pruefeVerlaufseintrag({ datum, art: 'pflege', text: titel, betragCent }, heute);

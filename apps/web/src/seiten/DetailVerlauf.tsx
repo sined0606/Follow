@@ -1,10 +1,9 @@
 import { Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { api, VERLAUFSARTEN, type VerlaufDaten, type Verlaufseintrag } from '../api.ts';
-import { Feld, Fenster, Formular, Karte, useMelder, wert } from '../bausteine.tsx';
+import { betragOderLeer, Feld, Fenster, Formular, Karte, useMelder, wert } from '../bausteine.tsx';
 import { centAlsEingabe, datumText, euro, heute } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
-import { betragOderLeer } from './GegenstandFormular.tsx';
 
 export function Verlauf({ d, neuLaden }: AbschnittProps) {
   const { versuche } = useMelder();

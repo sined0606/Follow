@@ -56,6 +56,12 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
         dauer: 6, einheit: 'monate' as const, nutzungen: 50, zaehltAb: tag('2026-01-01'),
         zuletztErledigt: tag('2026-03-01'), vorwarnTage: 0,
       };
+      const vertrag = {
+        id: 'vt1', ...wer, gegenstandId: 'g1', von: tag('2026-01-01'), bis: null, dauer: 1, einheit: 'jahre' as const,
+        zahlDauer: 1, zahlEinheit: 'monate' as const, betragCent: 30_00, automatisch: true, fristDauer: 14,
+        fristEinheit: 'tage' as const, vorwarnTage: null,
+      };
+      const preis = { id: 'p1', ...wer, gegenstandId: 'g1', ab: tag('2026-02-01'), betragCent: 0, einmalig: true };
       const nachricht = {
         id: 'b1', ...wer, kennung: 'k', gegenstandId: 'längst gelöscht', gegenstandName: 'Seil', titel: 'Alter',
         art: 'alter' as const, zustand: 'faellig' as const, faelligAm: null, nochNutzungen: 0,
@@ -69,6 +75,8 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
         await r.verlauf.speichere('anna', eintrag({ betragCent: 0 }));
         await r.dokumente.speichere('anna', dokument);
         await r.fristen.speichere('anna', frist);
+        await r.vertraege.speichere('anna', vertrag);
+        await r.preise.speichere('anna', preis);
         await r.benachrichtigungen.speichere('anna', nachricht);
         await r.ausleihen.speichere('anna', ausleihe);
         await r.ausloeser.speichere('anna', ausloeser);
@@ -83,6 +91,8 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.verlauf.finde(u, 'v1'),
           await r.dokumente.finde(u, 'd1'),
           await r.fristen.finde(u, 'f1'),
+          await r.vertraege.finde(u, 'vt1'),
+          await r.preise.finde(u, 'p1'),
           await r.benachrichtigungen.finde(u, 'b1'),
           await r.ausleihen.finde(u, 'l1'),
           await r.ausloeser.finde(u, 'w1'),
@@ -92,9 +102,9 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.nutzungen.finde(u, 'n-2026-03-01'),
         ]);
       expect(await lies('anna')).toEqual([
-        voll, eintrag({ betragCent: 0 }), dokument, frist, nachricht, ausleihe, ausloeser, zuordnung, verknuepfung, ausloesung, n,
+        voll, eintrag({ betragCent: 0 }), dokument, frist, vertrag, preis, nachricht, ausleihe, ausloeser, zuordnung, verknuepfung, ausloesung, n,
       ]);
-      expect(await lies('bert')).toEqual(Array(11).fill(null));
+      expect(await lies('bert')).toEqual(Array(13).fill(null));
 
       const listen = (u: string) =>
         s.transaktion(async (r) => [
@@ -102,6 +112,8 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.verlauf.fuerGegenstand(u, 'g1'),
           await r.dokumente.fuerGegenstand(u, 'g1'),
           await r.fristen.fuerGegenstand(u, 'g1'),
+          await r.vertraege.fuerGegenstand(u, 'g1'),
+          await r.preise.fuerGegenstand(u, 'g1'),
           await r.benachrichtigungen.liste(u),
           await r.ausleihen.fuerGegenstand(u, 'g1'),
           await r.ausloeser.liste(u),
@@ -109,8 +121,8 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.ausloesungen.liste(u),
           await r.nutzungen.fuerAusloesung(u, 'a1'),
         ]);
-      expect((await listen('anna')).map((l) => l.length)).toEqual(Array(10).fill(1));
-      expect((await listen('bert')).map((l) => l.length)).toEqual(Array(10).fill(0));
+      expect((await listen('anna')).map((l) => l.length)).toEqual(Array(12).fill(1));
+      expect((await listen('bert')).map((l) => l.length)).toEqual(Array(12).fill(0));
     });
 
     test('Nutzer B kann Daten von Nutzer A weder lesen noch ändern noch löschen', async () => {
@@ -170,7 +182,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
       const s = await neuerSpeicher();
       const b = {
         id: 'b1', userId: 'anna', kennung: 'k', gegenstandId: 'g1', gegenstandName: 'Seil', titel: 'Alter',
-        art: 'alter' as const, zustand: 'bald' as const, faelligAm: tag('2026-04-01'), nochNutzungen: null,
+        art: 'kuendigen' as const, zustand: 'bald' as const, faelligAm: tag('2026-04-01'), nochNutzungen: null,
         entstandenAm: zeitpunkt('2026-03-01T10:00:00Z'), gelesenAm: null,
       };
       await s.transaktion((r) => r.benachrichtigungen.speichere('anna', b));
@@ -228,7 +240,11 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           id: 'f1', userId: 'anna', gegenstandId: 'g1', titel: 'Lebensdauer', art: 'alter', dauer: null, einheit: null,
           nutzungen: 5, zaehltAb: tag('2026-01-01'), zuletztErledigt: null, vorwarnTage: 30,
         });
+        await r.preise.speichere('anna', {
+          id: 'p1', userId: 'anna', gegenstandId: 'g1', ab: tag('2026-02-01'), betragCent: 1, einmalig: false,
+        });
         await r.gegenstaende.loesche('anna', 'g1');
+        expect(await r.preise.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.fristen.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.verlauf.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.ausleihen.fuerGegenstand('anna', 'g1')).toEqual([]);

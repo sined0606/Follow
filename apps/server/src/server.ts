@@ -12,6 +12,7 @@ import { anmeldeRouten, einrichtungsRouten, kontoRouten } from './routen/login.t
 import { nutzungenRouten } from './routen/nutzungen.ts';
 import { einladungRouten, personenRouten } from './routen/personen.ts';
 import { verlaufRouten } from './routen/verlauf.ts';
+import { vertraegeRouten } from './routen/vertraege.ts';
 import { istSeite, sendeApp, webApp } from './webApp.ts';
 import { verlangeEigeneHerkunft, verlangeSitzung } from './zugang.ts';
 
@@ -110,6 +111,7 @@ export function baueServer(o: {
       nutzungenRouten(api, follow);
       verlaufRouten(api, follow);
       fristenRouten(api, follow);
+      vertraegeRouten(api, follow);
       benachrichtigungenRouten(api, follow);
       ausleihenRouten(api, follow);
       dokumenteRouten(api, follow);

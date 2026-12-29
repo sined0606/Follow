@@ -20,6 +20,17 @@ export {
   type Verlaufseintrag,
   type VerlaufseintragDaten,
 } from './domain/verlauf.ts';
+export {
+  LAUFZEITEINHEITEN,
+  type Laufzeiteinheit,
+  type Preis,
+  type PreisDaten,
+  type Vertrag,
+  type VertragDaten,
+  type VertragStand,
+  type Zahlung,
+} from './domain/vertrag.ts';
+export type { WiederkehrendDaten } from './use-cases/vertraege.ts';
 export * from './follow.ts';
 export * from './ports/benachrichtigung.ts';
 export * from './ports/dateien.ts';

@@ -6,8 +6,13 @@ import { erstelleFollow, kalendertag, zeitpunkt, type Gegenstand } from '@follow
 import { dateienImArbeitsspeicher } from '@follow/core/testing';
 import { speicherVertrag } from '@follow/core/vertrag';
 import Database from 'better-sqlite3';
+import { Kysely, sql, SqliteDialect } from 'kysely';
 import { afterEach, describe, expect, test } from 'vitest';
 import { oeffneSqlite, type SqliteSpeicher } from '../src/index.ts';
+import * as start from '../src/migrationen/001_start.ts';
+import * as fristen from '../src/migrationen/002_fristen.ts';
+import * as benachrichtigungen from '../src/migrationen/003_benachrichtigungen.ts';
+import * as vertraege from '../src/migrationen/004_vertraege.ts';
 
 const offen: (() => unknown)[] = [];
 const ordner: string[] = [];
@@ -83,6 +88,7 @@ describe('SQLite', () => {
       { name: '001_start' },
       { name: '002_fristen' },
       { name: '003_benachrichtigungen' },
+      { name: '004_vertraege' },
     ]);
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
   });
@@ -93,7 +99,7 @@ describe('SQLite', () => {
     await erste.speicher.transaktion((r) => r.gegenstaende.speichere('anna', ding));
     await erste.schliesse();
     const alt = new Database(datei);
-    alt.exec("DROP TABLE fristen; DROP TABLE benachrichtigungen; DELETE FROM follow_migration WHERE name <> '001_start'");
+    alt.exec("DROP TABLE fristen; DROP TABLE benachrichtigungen; DROP TABLE vertraege; DROP TABLE preise; DELETE FROM follow_migration WHERE name <> '001_start'");
     alt.close();
 
     const { speicher } = await oeffne(datei);
@@ -101,6 +107,19 @@ describe('SQLite', () => {
       expect(await r.gegenstaende.liste('anna')).toEqual([ding]);
       expect(await r.fristen.fuerGegenstand('anna', 'g1')).toEqual([]);
     });
+  });
+
+  test('Benachrichtigungen überstehen den Umbau für Verträge', async () => {
+    const datei = await tempDatei();
+    const alt = new Kysely<unknown>({ dialect: new SqliteDialect({ database: new Database(datei) }) });
+    for (const schritt of [start, fristen, benachrichtigungen]) await schritt.up(alt);
+    const zeile = "'b1','anna','k','g1','Seil','Alter','alter','faellig','2026-01-01',NULL,'2026-01-01T10:00:00.000Z','2026-01-02T10:00:00.000Z'";
+    await sql.raw(`INSERT INTO benachrichtigungen VALUES (${zeile})`).execute(alt);
+    await vertraege.up(alt);
+    const { rows } = await sql`SELECT id, gelesen_am FROM benachrichtigungen`.execute(alt);
+    expect(rows).toEqual([{ id: 'b1', gelesen_am: '2026-01-02T10:00:00.000Z' }]);
+    await sql.raw(`INSERT INTO benachrichtigungen VALUES (${zeile.replace("'b1'", "'b2'").replace("'alter'", "'ablauf'").replace("'k'", "'k2'")})`).execute(alt);
+    await alt.destroy();
   });
 
   test('eine Auslösung lässt sich auch per SQL nicht ändern', async () => {

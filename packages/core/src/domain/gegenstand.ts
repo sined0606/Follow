@@ -1,4 +1,5 @@
 import { tageInklusive, type Kalendertag } from '../time/kalender.ts';
+import { laeuftAm, type Vertrag } from './vertrag.ts';
 import { pflichttext, pruefeCent, pruefeNichtZukunft, ungueltig } from './pruefen.ts';
 
 export const STATUS = [
@@ -63,6 +64,12 @@ export function besitztage(gegenstand: GegenstandDaten, heute: Kalendertag): num
   return tageInklusive(gegenstand.kaufdatum, gegenstand.enddatum ?? heute);
 }
 
-export function inBesitz(gegenstand: GegenstandDaten, tag: Kalendertag): boolean {
+/** Wiederkehrendes zählt nur an Tagen, an denen ein Vertrag läuft. */
+export function inBesitz(
+  gegenstand: GegenstandDaten,
+  vertraege: readonly Vertrag[],
+  tag: Kalendertag,
+): boolean {
+  if (vertraege.length > 0) return vertraege.some((v) => laeuftAm(v, tag));
   return tag >= gegenstand.kaufdatum && (gegenstand.enddatum === null || tag <= gegenstand.enddatum);
 }

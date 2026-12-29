@@ -1,5 +1,5 @@
 import { plus, tageZwischen, type Einheit, type Kalendertag } from '../time/kalender.ts';
-import { pflichttext, pruefeNichtZukunft, ungueltig } from './pruefen.ts';
+import { ganzzahl, pflichttext, pruefeNichtZukunft, ungueltig } from './pruefen.ts';
 
 /** „alter“ läuft einmal ab, „wartung“ beginnt nach jedem Erledigen neu. */
 export const FRISTARTEN = ['alter', 'wartung'] as const;
@@ -36,12 +36,6 @@ export interface FristStand {
 }
 
 const HOECHSTDAUER: Record<Einheit, number> = { tage: 36_500, monate: 1_200, jahre: 100 };
-
-const ganzzahl = (wert: number, von: number, bis: number, feld: string): void => {
-  if (!Number.isInteger(wert) || wert < von || wert > bis) {
-    ungueltig(`${feld} muss eine ganze Zahl von ${String(von)} bis ${String(bis)} sein`);
-  }
-};
 
 export function pruefeFrist(daten: FristDaten, heute: Kalendertag): FristDaten {
   const { art, dauer, einheit, nutzungen, zaehltAb, zuletztErledigt, vorwarnTage } = daten;
@@ -98,7 +92,7 @@ export function fristStand(
 }
 
 /** Höchstens das halbe Intervall vorher, sonst stünde Kurzes immer auf „bald“. */
-function vorwarnungAb(beginn: Kalendertag, ende: Kalendertag, vorwarnTage: number): Kalendertag {
-  const halb = Math.floor(tageZwischen(beginn, ende) / 2);
+export function vorwarnungAb(beginn: Kalendertag, ende: Kalendertag, vorwarnTage: number): Kalendertag {
+  const halb = Math.max(0, Math.floor(tageZwischen(beginn, ende) / 2));
   return plus(ende, -Math.min(vorwarnTage, halb), 'tage');
 }

@@ -5,6 +5,7 @@ import { Migrator } from 'kysely/migration';
 import * as start from './migrationen/001_start.ts';
 import * as fristen from './migrationen/002_fristen.ts';
 import * as benachrichtigungen from './migrationen/003_benachrichtigungen.ts';
+import * as vertraege from './migrationen/004_vertraege.ts';
 import { repositories } from './repositories.ts';
 
 export interface SqliteSpeicher {
@@ -21,6 +22,7 @@ async function migriere(db: Kysely<unknown>): Promise<void> {
           '001_start': start,
           '002_fristen': fristen,
           '003_benachrichtigungen': benachrichtigungen,
+          '004_vertraege': vertraege,
         }),
     },
     // Eigene Namen, damit nichts mit anderen Werkzeugen auf derselben Datei kollidiert.

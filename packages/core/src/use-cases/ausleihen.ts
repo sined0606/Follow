@@ -19,8 +19,10 @@ export function ausleihen({ speicher, uhr, ids }: Umgebung) {
         const gegenstand = await gefunden(r.gegenstaende.finde(userId, gegenstandId), 'Gegenstand');
         const person = pflichttext(anWen, 'Name der Person');
         if (gegenstand.status !== 'aktiv') ungueltig('Nur aktive Gegenstände lassen sich verleihen');
+        const vertraege = await r.vertraege.fuerGegenstand(userId, gegenstandId);
+        if (vertraege.length > 0) ungueltig('Wiederkehrendes lässt sich nicht verleihen');
         pruefeNichtZukunft(von, heuteInBerlin(uhr), 'Verleihdatum');
-        if (!inBesitz(gegenstand, von)) ungueltig('Gegenstand war an diesem Tag nicht in Besitz');
+        if (!inBesitz(gegenstand, vertraege, von)) ungueltig('Gegenstand war an diesem Tag nicht in Besitz');
 
         for (const andere of await r.ausleihen.fuerGegenstand(userId, gegenstandId)) {
           if (andere.zurueckAm === null) {

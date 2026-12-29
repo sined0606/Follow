@@ -1,15 +1,13 @@
 import { BellRing } from 'lucide-react';
 import { useState } from 'react';
-import { api, EINHEITEN, FRISTARTEN, type Einheit, type Frist, type FristDaten, type FristMitStand } from '../api.ts';
-import { Feld, Fenster, Formular, Karte, useMelder, wert } from '../bausteine.tsx';
-import { datumText, heute, intervallText } from '../format.ts';
+import { api, EINHEITEN, type Einheit, type Frist, type FristDaten, type FristMitStand, type Hinweis } from '../api.ts';
+import { betragOderLeer, Feld, Fenster, Formular, Karte, useMelder, wert, zahlOderLeer } from '../bausteine.tsx';
+import { datumText, heute, intervallText, markeText, tonVon } from '../format.ts';
 import type { AbschnittProps } from './Detail.tsx';
-import { betragOderLeer } from './GegenstandFormular.tsx';
 
-const zahlOderLeer = (f: HTMLFormElement, name: string): number | null =>
-  wert(f, name) === '' ? null : Number(wert(f, name));
-
-export const Marke = ({ art }: { art: Frist['art'] }) => <span className="marke-faellig">{FRISTARTEN[art]}</span>;
+export const Marke = ({ h }: { h: Pick<Hinweis, 'art' | 'zustand' | 'faelligAm'> }) => (
+  <span className={`ton ${tonVon(h)}`}>{markeText(h)}</span>
+);
 
 function Zeile({ frist, stand, oeffne, erledige }: FristMitStand & { oeffne: () => void; erledige: () => void }) {
   const info = [
@@ -24,8 +22,8 @@ function Zeile({ frist, stand, oeffne, erledige }: FristMitStand & { oeffne: () 
           {frist.titel}
           <small>{info.join(' · ')}</small>
         </span>
-        {stand?.zustand === 'faellig' && <Marke art={frist.art} />}
-        {stand?.zustand === 'bald' && <span className="marke-bald">Bald</span>}
+        {stand?.zustand === 'faellig' && <Marke h={{ ...stand, art: frist.art, zustand: 'faellig' }} />}
+        {stand?.zustand === 'bald' && <span className="ton blau">Bald</span>}
       </button>
       {stand && frist.art === 'wartung' && (
         <button type="button" className="still" onClick={erledige}>

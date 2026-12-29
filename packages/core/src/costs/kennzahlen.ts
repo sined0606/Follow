@@ -1,5 +1,6 @@
 import { besitztage, type Gegenstand } from '../domain/gegenstand.ts';
 import { nutzungstage, type Nutzung } from '../domain/nutzung.ts';
+import { bezahlteTage, EINMALIG, zahlungen, type Laufend } from '../domain/vertrag.ts';
 import type { Verlaufseintrag } from '../domain/verlauf.ts';
 import type { Kalendertag } from '../time/kalender.ts';
 
@@ -18,6 +19,7 @@ export interface Kosten {
 }
 
 export interface Kennzahlen {
+  /** Bei Wiederkehrendem die Tage der begonnenen Zahlungen. */
   readonly besitztage: number;
   readonly nutzungstage: number;
   readonly einfach: Kosten;
@@ -29,9 +31,16 @@ export function kennzahlen(
   verlauf: readonly Verlaufseintrag[],
   nutzungen: readonly Nutzung[],
   heute: Kalendertag,
+  laufend: Laufend = EINMALIG,
 ): Kennzahlen {
-  const tageBesitz = besitztage(gegenstand, heute);
-  const tageNutzung = nutzungstage(gegenstand, nutzungen).length;
+  const wiederkehrend = laufend.vertraege.length > 0;
+  const bezahlt = zahlungen(laufend, heute);
+  // Bei Wiederkehrendem verteilt sich das Bezahlte auf den bezahlten Zeitraum, auch wenn er noch läuft.
+  const tageBesitz = wiederkehrend ? bezahlteTage(bezahlt) : besitztage(gegenstand, heute);
+  const anschaffung = wiederkehrend
+    ? bezahlt.reduce((summe, z) => summe + z.betragCent, 0)
+    : gegenstand.kaufpreisCent;
+  const tageNutzung = nutzungstage(gegenstand, laufend.vertraege, nutzungen).length;
   const folgekosten = verlauf.reduce((summe, e) => summe + (e.betragCent ?? 0), 0);
 
   const kosten = (gesamtCent: number): Kosten => ({
@@ -43,8 +52,8 @@ export function kennzahlen(
   return {
     besitztage: tageBesitz,
     nutzungstage: tageNutzung,
-    einfach: kosten(gegenstand.kaufpreisCent),
-    echt: kosten(gegenstand.kaufpreisCent + folgekosten - abzug(gegenstand)),
+    einfach: kosten(anschaffung),
+    echt: kosten(anschaffung + folgekosten - abzug(gegenstand)),
   };
 }
 

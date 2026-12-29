@@ -1,6 +1,6 @@
 import { ArrowLeft, Pencil, StickyNote } from 'lucide-react';
 import { useState } from 'react';
-import { api, type Details, type Kosten } from '../api.ts';
+import { api, istDa, type Details, type Kosten } from '../api.ts';
 import { Auswahl, Fenster, Formular, Karte, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
 import { datumText, euro, heute, kostenText } from '../format.ts';
 import { gehe, Link } from '../router.tsx';
@@ -9,6 +9,7 @@ import { Dokumente } from './DetailDokumente.tsx';
 import { Fristen } from './DetailFristen.tsx';
 import { Nutzungen } from './DetailNutzungen.tsx';
 import { Verlauf } from './DetailVerlauf.tsx';
+import { Vertrag, Zahlungen } from './DetailVertrag.tsx';
 import { STATUSNAMEN } from './GegenstandFormular.tsx';
 
 export interface AbschnittProps {
@@ -22,7 +23,7 @@ function Heute({ d, neuLaden }: AbschnittProps) {
   const { versuche } = useMelder();
   const [laeuft, setLaeuft] = useState(false);
   const { gegenstand: g, nutzungen, verliehenAn } = d;
-  if (g.status !== 'aktiv') return null;
+  if (!istDa(d)) return null;
   if (verliehenAn !== null) return <Zurueckbekommen d={d} neuLaden={neuLaden} />;
 
   const heutige = nutzungen.filter((n) => n.datum === heute());
@@ -48,7 +49,7 @@ function Heute({ d, neuLaden }: AbschnittProps) {
   );
 }
 
-function Kennzahlen({ d: { kennzahlen: k, gegenstand: g } }: { d: Details }) {
+function Kennzahlen({ d: { kennzahlen: k, gegenstand: g, vertrag } }: { d: Details }) {
   const zeile = (titel: string, was: string, kosten: Kosten) => (
     <tr>
       <th scope="row">
@@ -64,7 +65,7 @@ function Kennzahlen({ d: { kennzahlen: k, gegenstand: g } }: { d: Details }) {
     <section className="kennzahlen">
       <Preisschild anteil={k.echt.proNutzungstag} einheit="pro Nutzung" />
       <p>
-        {`An ${String(k.nutzungstage)} von ${String(k.besitztage)} ${k.besitztage === 1 ? 'Tag' : 'Tagen'} genutzt`}
+        {`An ${String(k.nutzungstage)} von ${String(k.besitztage)} ${vertrag ? 'bezahlten ' : ''}${k.besitztage === 1 ? 'Tag' : 'Tagen'} genutzt`}
       </p>
       <table>
         <thead>
@@ -76,7 +77,7 @@ function Kennzahlen({ d: { kennzahlen: k, gegenstand: g } }: { d: Details }) {
         </thead>
         <tbody>
           {zeile('Echt', gesamt < 0 ? `${euro(-gesamt)} Gewinn` : `${euro(gesamt)} gesamt`, k.echt)}
-          {zeile('Einfach', `${euro(g.kaufpreisCent)} Kaufpreis`, k.einfach)}
+          {zeile('Einfach', vertrag ? `${euro(k.einfach.gesamtCent)} bezahlt` : `${euro(g.kaufpreisCent)} Kaufpreis`, k.einfach)}
         </tbody>
       </table>
     </section>
@@ -92,7 +93,7 @@ export function Detail({ id }: { id: string }) {
 
   const info = [
     g.kategorie,
-    `gekauft am ${datumText(g.kaufdatum)}`,
+    `${d.vertrag ? 'seit' : 'gekauft am'} ${datumText(g.kaufdatum)}`,
     g.enddatum !== null && `${STATUSNAMEN[g.status]} am ${datumText(g.enddatum)}`,
     d.verliehenAn !== null && g.status === 'aktiv' && `ausgeliehen an ${d.verliehenAn}`,
   ].filter(Boolean);
@@ -114,13 +115,14 @@ export function Detail({ id }: { id: string }) {
         <>
           <Kennzahlen d={d} />
           <Heute d={d} neuLaden={neuLaden} />
-          <Fristen d={d} neuLaden={neuLaden} />
+          {d.vertrag ? <Vertrag d={d} neuLaden={neuLaden} /> : <Fristen d={d} neuLaden={neuLaden} />}
           {g.notiz && (
             <Karte symbol={StickyNote} titel="Notiz">
               <p className="notiz">{g.notiz}</p>
             </Karte>
           )}
           <Nutzungen d={d} neuLaden={neuLaden} />
+          <Zahlungen d={d} neuLaden={neuLaden} />
           <button type="button" className="still gefahr" onClick={() => setLoeschen(true)}>
             Gegenstand löschen
           </button>
@@ -129,7 +131,7 @@ export function Detail({ id }: { id: string }) {
       {bereich === 'verlauf' && (
         <>
           <Verlauf d={d} neuLaden={neuLaden} />
-          <Ausleihen d={d} neuLaden={neuLaden} />
+          {!d.vertrag && <Ausleihen d={d} neuLaden={neuLaden} />}
         </>
       )}
       {bereich === 'dokumente' && <Dokumente d={d} neuLaden={neuLaden} />}

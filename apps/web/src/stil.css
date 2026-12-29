@@ -31,6 +31,7 @@
   --karte: light-dark(#fff, #161f33);
   --flaeche: light-dark(#e3e8f1, #202c46);
   --linie: light-dark(#dde3ed, #293654);
+  --trenner: light-dark(#b3bfd3, #46587f);
   --text: light-dark(#15233b, #eaf0fa);
   --leise: light-dark(#53627c, #a3b1ca);
   --marine: #12366b;
@@ -168,23 +169,29 @@ dialog > header {
   font-size: 0.75rem;
   font-weight: 500;
 }
-.marke-faellig,
-.marke-bald {
+.ton {
   flex: none;
   display: inline-block;
   max-width: 60%;
   padding: 0.15rem 0.6rem;
   border-radius: 0.8rem;
-  background: var(--gelb);
-  color: var(--tinte);
+  color: #fff;
   font-size: 0.75rem;
   font-weight: 500;
 }
-.marke-faellig {
+/* Alle drei mit genug Kontrast zu weißer Schrift */
+.rot {
   background: #b3261e;
-  color: #fff;
 }
-.zeile .marke-faellig {
+.orange {
+  background: #b45309;
+}
+.blau {
+  background: #2563c4;
+}
+.zeile .ton {
+  max-width: 100%;
+  overflow-wrap: normal;
   margin: 0.25rem 0.3rem 0 0;
 }
 .avatar {
@@ -422,6 +429,11 @@ button:disabled {
 }
 
 /* Detailseite */
+.stand {
+  display: grid;
+  gap: 0.15rem;
+  padding-block: 0.4rem;
+}
 .kennzahlen {
   margin-top: 1rem;
   padding: 1.25rem 1rem 0.75rem;
@@ -525,6 +537,12 @@ tbody tr {
 }
 
 /* Formulare */
+.dauer {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  align-items: end;
+  gap: 0.5rem;
+}
 .formular {
   display: grid;
   gap: 1rem;
@@ -532,6 +550,8 @@ tbody tr {
 }
 .feld {
   display: grid;
+  /* Datumsfelder sind von sich aus breiter als eine schmale Spalte */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0.3rem;
   min-width: 0;
@@ -561,6 +581,12 @@ textarea {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   gap: 1rem;
+}
+.paar.breit {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+main > .auswahl button {
+  flex: 1;
 }
 fieldset {
   margin: 0;
@@ -704,6 +730,31 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
+}
+/* Einträge deutlich getrennt, Linie von Rand zu Rand */
+.glocke ul {
+  margin-inline: -1rem;
+  border-top: 2px solid var(--trenner);
+}
+.glocke li {
+  padding: 0.6rem 1rem;
+}
+.glocke li + li {
+  border-top: 2px solid var(--trenner);
+}
+.glocke .eintrag {
+  justify-content: flex-start;
+}
+.glocke .ton {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.glocke li:not(.ungelesen) .ton {
+  opacity: 0.6;
 }
 .glocke li:not(.ungelesen) {
   color: var(--leise);

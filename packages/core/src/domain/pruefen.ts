@@ -19,3 +19,9 @@ export function pruefeCent(cent: number, feld: string): void {
 export function pruefeNichtZukunft(datum: Kalendertag, heute: Kalendertag, feld: string): void {
   if (datum > heute) ungueltig(`${feld} liegt in der Zukunft`);
 }
+
+export function ganzzahl(wert: number, von: number, bis: number, feld: string): void {
+  if (!Number.isInteger(wert) || wert < von || wert > bis) {
+    ungueltig(`${feld} muss eine ganze Zahl von ${String(von)} bis ${String(bis)} sein`);
+  }
+}

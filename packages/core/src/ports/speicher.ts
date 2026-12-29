@@ -5,6 +5,7 @@ import type { Dokument } from '../domain/dokument.ts';
 import type { Frist } from '../domain/frist.ts';
 import type { Gegenstand } from '../domain/gegenstand.ts';
 import type { Nutzung } from '../domain/nutzung.ts';
+import type { Preis, Vertrag } from '../domain/vertrag.ts';
 import type { Verlaufseintrag } from '../domain/verlauf.ts';
 
 /*
@@ -28,6 +29,10 @@ export interface Repositories {
   readonly gegenstaende: Ablage<Gegenstand> & { liste(userId: string): Promise<Gegenstand[]> };
   readonly verlauf: AblageJeGegenstand<Verlaufseintrag>;
   readonly dokumente: AblageJeGegenstand<Dokument>;
+  /** Leer bei Einmaligem. */
+  readonly vertraege: AblageJeGegenstand<Vertrag>;
+  /** Eindeutig: Gegenstand + Tag + einmalig. */
+  readonly preise: AblageJeGegenstand<Preis>;
   readonly fristen: AblageJeGegenstand<Frist>;
   /** Höchstens eine offene Ausleihe je Gegenstand. */
   readonly ausleihen: AblageJeGegenstand<Ausleihe>;

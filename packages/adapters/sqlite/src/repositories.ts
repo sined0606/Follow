@@ -7,9 +7,11 @@ import type {
   Frist,
   Gegenstand,
   Nutzung,
+  Preis,
   Repositories,
   Verknuepfung,
   Verlaufseintrag,
+  Vertrag,
   Zuordnung,
 } from '@follow/core';
 import type { Kysely } from 'kysely';
@@ -29,6 +31,18 @@ const nutzungen: Abbildung<Nutzung> = {
     korrigiert: z.korrigiert === 1,
     entfernt: z.entfernt === 1,
   }),
+};
+
+const vertraege: Abbildung<Vertrag> = {
+  tabelle: 'vertraege',
+  zuZeile: (v) => ({ ...v, automatisch: Number(v.automatisch) }),
+  vonZeile: (z) => ({ ...(z as unknown as Vertrag), automatisch: z.automatisch === 1 }),
+};
+
+const preise: Abbildung<Preis> = {
+  tabelle: 'preise',
+  zuZeile: (p) => ({ ...p, einmalig: Number(p.einmalig) }),
+  vonZeile: (z) => ({ ...(z as unknown as Preis), einmalig: z.einmalig === 1 }),
 };
 
 const ausloesungen: Abbildung<Ausloesung> = {
@@ -69,6 +83,8 @@ export function repositories(db: Kysely<unknown>): Repositories {
     gegenstaende: ablage(unveraendert<Gegenstand>('gegenstaende')),
     verlauf: jeGegenstand(unveraendert<Verlaufseintrag>('verlauf')),
     dokumente: jeGegenstand(unveraendert<Dokument>('dokumente')),
+    vertraege: jeGegenstand(vertraege),
+    preise: jeGegenstand(preise),
     fristen: jeGegenstand(unveraendert<Frist>('fristen')),
     ausleihen: jeGegenstand(unveraendert<Ausleihe>('ausleihen')),
     nutzungen: {

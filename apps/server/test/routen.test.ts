@@ -163,6 +163,63 @@ describe('Warnungen', () => {
   });
 });
 
+describe('Wiederkehrendes', () => {
+  const vertrag = {
+    von: '2026-01-01', dauer: 1, einheit: 'jahre', zahlDauer: 1, zahlEinheit: 'monate', betragCent: 30_00,
+    automatisch: true, fristDauer: 1, fristEinheit: 'monate', vorwarnTage: 30,
+  };
+  const neu = { name: 'Studio', kategorie: 'Sport', notiz: '', vertrag };
+
+  it('anlegen, Preis ändern, kündigen, zurücknehmen, ändern', async () => {
+    const { anna } = testServer();
+    const angelegt = await anna('POST', '/api/vertraege', neu);
+    expect(angelegt.statusCode).toBe(201);
+    const { id } = angelegt.json<{ id: string }>();
+    const g = `/api/gegenstaende/${id}`;
+    const details = async () =>
+      (await anna('GET', g)).json<{ vertraege: { id: string }[]; preise: { id: string }[] }>();
+    const d = await details();
+    expect(d).toMatchObject({
+      gegenstand: { name: 'Studio', kaufdatum: '2026-01-01', kaufpreisCent: 30_00 },
+      vertrag: { laeuftBis: '2026-12-31', verlaengertSich: true, gekuendigt: false, abgelaufen: false, kuendigenBis: '2026-11-30', kuendbarZum: '2026-12-31' },
+      naechsteZahlung: { von: '2026-05-01', bis: '2026-05-31', betragCent: 30_00 },
+      kennzahlen: { einfach: { gesamtCent: 120_00 } },
+    });
+    const vId = d.vertraege[0]?.id ?? '';
+    expect(d.vertraege).toEqual([{ id: vId, bis: null, ...vertrag }]);
+    expect((await anna('GET', '/api/gegenstaende')).json()).toMatchObject([{ vertrag: { abgelaufen: false } }]);
+
+    const preis = { ab: '2026-04-01', betragCent: 35_00, einmalig: false };
+    const gesetzt = await anna('POST', `${g}/preise`, preis);
+    expect(gesetzt.statusCode).toBe(201);
+    const pId = gesetzt.json<{ id: string }>().id;
+    expect((await details()).preise).toEqual([{ id: pId, ...preis }]);
+    expect((await anna('DELETE', `/api/preise/${pId}`)).statusCode).toBe(204);
+
+    const gekuendigt = await anna('POST', `/api/vertraege/${vId}/kuendigung`, { zum: '2026-12-31' });
+    expect(gekuendigt.statusCode).toBe(200);
+    expect(gekuendigt.json()).toMatchObject({ bis: '2026-12-31' });
+    expect((await anna('DELETE', `/api/vertraege/${vId}/kuendigung`)).json()).toMatchObject({ bis: null });
+
+    const karte = { ...vertrag, automatisch: false, fristDauer: null, fristEinheit: null };
+    expect((await anna('PUT', `/api/vertraege/${vId}`, karte)).json()).toMatchObject({ bis: '2026-12-31' });
+    const verlaengert = await anna('POST', `${g}/vertraege`, { ...karte, von: '2027-01-01' });
+    expect(verlaengert.statusCode).toBe(201);
+    expect((await anna('DELETE', `/api/vertraege/${verlaengert.json<{ id: string }>().id}`)).statusCode).toBe(204);
+  });
+
+  it('Einmaliges hat keinen Vertrag, Unsinn gibt 400', async () => {
+    const { anna, neuerGegenstand } = testServer();
+    const id = await neuerGegenstand();
+    expect((await anna('GET', `/api/gegenstaende/${id}`)).json()).toMatchObject({
+      vertrag: null, vertraege: [], preise: [], zahlungen: [], naechsteZahlung: null,
+    });
+    for (const teil of [{ einheit: 'tage' }, { dauer: 0 }, { bis: '2026-02-01' }, { von: '2026-04-11' }]) {
+      expect((await anna('POST', '/api/vertraege', { ...neu, vertrag: { ...vertrag, ...teil } })).statusCode).toBe(400);
+    }
+  });
+});
+
 describe('Dokumente', () => {
   it('hochladen, laden, löschen', async () => {
     const { anna, neuerGegenstand, hochladen, dateien } = testServer();
