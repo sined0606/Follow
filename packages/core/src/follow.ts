@@ -2,7 +2,9 @@ import type { Umgebung } from './ports/umgebung.ts';
 import { ausleihen } from './use-cases/ausleihen.ts';
 import { ausloeser } from './use-cases/ausloeser.ts';
 import { dokumente } from './use-cases/dokumente.ts';
+import { fristen } from './use-cases/fristen.ts';
 import { gegenstaende } from './use-cases/gegenstaende.ts';
+import { hinweise } from './use-cases/hinweise.ts';
 import { nutzungen } from './use-cases/nutzungen.ts';
 import { verlauf } from './use-cases/verlauf.ts';
 
@@ -11,6 +13,8 @@ export function erstelleFollow(umgebung: Umgebung) {
   return {
     gegenstaende: gegenstaende(umgebung),
     verlauf: verlauf(umgebung),
+    fristen: fristen(umgebung),
+    hinweise: hinweise(umgebung),
     dokumente: dokumente(umgebung),
     nutzungen: nutzungen(umgebung),
     ausleihen: ausleihen(umgebung),

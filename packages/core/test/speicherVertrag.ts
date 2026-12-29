@@ -51,6 +51,11 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
       const n = nutzung('2026-03-01', {
         herkunft: 'ausloesung', ausloesungId: 'a1', zuordnungId: 'z1', korrigiert: true, entfernt: true,
       });
+      const frist = {
+        id: 'f1', ...wer, gegenstandId: 'g1', titel: 'Imprägnieren', art: 'wartung' as const,
+        dauer: 6, einheit: 'monate' as const, nutzungen: 50, zaehltAb: tag('2026-01-01'),
+        zuletztErledigt: tag('2026-03-01'), vorwarnTage: 0,
+      };
       const voll = gegenstand({
         restwertCent: 0, status: 'verkauft', enddatum: tag('2026-03-05'), verkaufspreisCent: 7, notiz: 'a\nb',
       });
@@ -58,6 +63,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
         await r.gegenstaende.speichere('anna', voll);
         await r.verlauf.speichere('anna', eintrag({ betragCent: 0 }));
         await r.dokumente.speichere('anna', dokument);
+        await r.fristen.speichere('anna', frist);
         await r.ausleihen.speichere('anna', ausleihe);
         await r.ausloeser.speichere('anna', ausloeser);
         await r.zuordnungen.speichere('anna', zuordnung);
@@ -70,6 +76,7 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.gegenstaende.finde(u, 'g1'),
           await r.verlauf.finde(u, 'v1'),
           await r.dokumente.finde(u, 'd1'),
+          await r.fristen.finde(u, 'f1'),
           await r.ausleihen.finde(u, 'l1'),
           await r.ausloeser.finde(u, 'w1'),
           await r.zuordnungen.finde(u, 'z1'),
@@ -78,23 +85,24 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
           await r.nutzungen.finde(u, 'n-2026-03-01'),
         ]);
       expect(await lies('anna')).toEqual([
-        voll, eintrag({ betragCent: 0 }), dokument, ausleihe, ausloeser, zuordnung, verknuepfung, ausloesung, n,
+        voll, eintrag({ betragCent: 0 }), dokument, frist, ausleihe, ausloeser, zuordnung, verknuepfung, ausloesung, n,
       ]);
-      expect(await lies('bert')).toEqual(Array(9).fill(null));
+      expect(await lies('bert')).toEqual(Array(10).fill(null));
 
       const listen = (u: string) =>
         s.transaktion(async (r) => [
           await r.gegenstaende.liste(u),
           await r.verlauf.fuerGegenstand(u, 'g1'),
           await r.dokumente.fuerGegenstand(u, 'g1'),
+          await r.fristen.fuerGegenstand(u, 'g1'),
           await r.ausleihen.fuerGegenstand(u, 'g1'),
           await r.ausloeser.liste(u),
           await r.zuordnungen.fuerAusloeser(u, 'w1'),
           await r.ausloesungen.liste(u),
           await r.nutzungen.fuerAusloesung(u, 'a1'),
         ]);
-      expect((await listen('anna')).map((l) => l.length)).toEqual(Array(8).fill(1));
-      expect((await listen('bert')).map((l) => l.length)).toEqual(Array(8).fill(0));
+      expect((await listen('anna')).map((l) => l.length)).toEqual(Array(9).fill(1));
+      expect((await listen('bert')).map((l) => l.length)).toEqual(Array(9).fill(0));
     });
 
     test('Nutzer B kann Daten von Nutzer A weder lesen noch ändern noch löschen', async () => {
@@ -193,7 +201,12 @@ export function speicherVertrag(name: string, neuerSpeicher: () => Speicher | Pr
         await r.verlauf.speichere('anna', eintrag());
         await r.ausleihen.speichere('anna', ausleihe);
         await r.nutzungen.speichere('anna', nutzung('2026-03-01'));
+        await r.fristen.speichere('anna', {
+          id: 'f1', userId: 'anna', gegenstandId: 'g1', titel: 'Lebensdauer', art: 'alter', dauer: null, einheit: null,
+          nutzungen: 5, zaehltAb: tag('2026-01-01'), zuletztErledigt: null, vorwarnTage: 30,
+        });
         await r.gegenstaende.loesche('anna', 'g1');
+        expect(await r.fristen.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.verlauf.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.ausleihen.fuerGegenstand('anna', 'g1')).toEqual([]);
         expect(await r.nutzungen.fuerGegenstand('anna', 'g1')).toEqual([]);

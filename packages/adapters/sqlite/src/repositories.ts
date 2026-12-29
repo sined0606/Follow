@@ -3,6 +3,7 @@ import type {
   Ausloeser,
   Ausloesung,
   Dokument,
+  Frist,
   Gegenstand,
   Nutzung,
   Repositories,
@@ -67,6 +68,7 @@ export function repositories(db: Kysely<unknown>): Repositories {
     gegenstaende: ablage(unveraendert<Gegenstand>('gegenstaende')),
     verlauf: jeGegenstand(unveraendert<Verlaufseintrag>('verlauf')),
     dokumente: jeGegenstand(unveraendert<Dokument>('dokumente')),
+    fristen: jeGegenstand(unveraendert<Frist>('fristen')),
     ausleihen: jeGegenstand(unveraendert<Ausleihe>('ausleihen')),
     nutzungen: {
       ...nutzung,

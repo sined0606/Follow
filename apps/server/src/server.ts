@@ -5,6 +5,7 @@ import { behandleFehler } from './fehler.ts';
 import { ausleihenRouten } from './routen/ausleihen.ts';
 import { ausloeserRouten } from './routen/ausloeser.ts';
 import { dokumenteRouten } from './routen/dokumente.ts';
+import { fristenRouten } from './routen/fristen.ts';
 import { gegenstaendeRouten } from './routen/gegenstaende.ts';
 import { anmeldeRouten, einrichtungsRouten, kontoRouten } from './routen/login.ts';
 import { nutzungenRouten } from './routen/nutzungen.ts';
@@ -107,6 +108,7 @@ export function baueServer(o: {
       gegenstaendeRouten(api, follow);
       nutzungenRouten(api, follow);
       verlaufRouten(api, follow);
+      fristenRouten(api, follow);
       ausleihenRouten(api, follow);
       dokumenteRouten(api, follow);
       ausloeserRouten(api, follow, uhr);

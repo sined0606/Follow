@@ -6,6 +6,7 @@ Follow zeigt, was teure Dinge wirklich kosten: pro Tag im Besitz und pro Nutzung
 - Als App auf dem Handy installierbar (PWA), Oberfläche auf Deutsch
 - Mehrere Personen auf einer Instanz, Daten strikt getrennt
 - Reparaturen, Pflege, Dokumente, Ausleihen, Verkauf und Erstattung
+- Warnungen nach Zeit oder Nutzungen: „Klettergurt nach 10 Jahren zu alt“, „Jacke alle 50 Nutzungen imprägnieren“
 - „Auslöser“: Ein Tipp auf „Wandern“ zählt Schuhe, Hose und Rucksack zusammen hoch
 - Keine Telemetrie, keine Schriften oder Skripte von fremden Servern
 

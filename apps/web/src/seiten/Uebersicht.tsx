@@ -1,12 +1,34 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, BellRing } from 'lucide-react';
 import { useState } from 'react';
-import { api, type AusloeserEintrag, type Uebersicht as Eintrag } from '../api.ts';
-import { Auswahl, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
-import { tageText } from '../format.ts';
+import { api, type AusloeserEintrag, type Hinweis, type Uebersicht as Eintrag } from '../api.ts';
+import { Auswahl, Karte, Ladezustand, Preisschild, useLaden, useMelder } from '../bausteine.tsx';
+import { hinweisText, tageText } from '../format.ts';
 import { Link } from '../router.tsx';
 import { sortiere, type Kennzahl, type Richtung } from '../sortierung.ts';
+import { Marke } from './DetailFristen.tsx';
 
-function Zeile({ eintrag, nach }: { eintrag: Eintrag; nach: Kennzahl }) {
+function Faellig({ hinweise }: { hinweise: Hinweis[] }) {
+  if (hinweise.length === 0) return null;
+  return (
+    <Karte symbol={BellRing} titel="Fällig">
+      <ul className="eintraege">
+        {hinweise.map((h) => (
+          <li key={h.kennung}>
+            <Link href={`/gegenstand/${h.gegenstandId}`} className="eintrag">
+              <span>
+                {h.gegenstandName}
+                <small>{h.titel}</small>
+              </span>
+              <span className={`marke-${h.zustand}`}>{hinweisText(h)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Karte>
+  );
+}
+
+function Zeile({ eintrag, nach, faellig }: { eintrag: Eintrag; nach: Kennzahl; faellig: Hinweis[] }) {
   const { gegenstand: g, kennzahlen: k, verliehenAn } = eintrag;
   const info = [
     g.status !== 'aktiv' && g.status,
@@ -21,6 +43,9 @@ function Zeile({ eintrag, nach }: { eintrag: Eintrag; nach: Kennzahl }) {
         <span className="wer">
           <strong>{g.name}</strong>
           <small>{info.join(' · ')}</small>
+          {[...new Set(faellig.map((h) => h.art))].map((art) => (
+            <Marke key={art} art={art} />
+          ))}
         </span>
         <Preisschild anteil={k.echt[nach]} einheit={nach === 'proNutzungstag' ? 'pro Nutzung' : 'pro Tag'} />
       </Link>
@@ -66,15 +91,15 @@ function Schnellknoepfe({ liste, neuLaden }: { liste: AusloeserEintrag[]; neuLad
 
 export function Uebersicht() {
   const { daten, fehler, neuLaden } = useLaden(async () => {
-    const [gegenstaende, ausloeser] = await Promise.all([api.uebersicht(), api.ausloeser()]);
-    return { gegenstaende, ausloeser };
+    const [gegenstaende, ausloeser, hinweise] = await Promise.all([api.uebersicht(), api.ausloeser(), api.hinweise()]);
+    return { gegenstaende, ausloeser, hinweise };
   });
   const [nach, setNach] = useState<Kennzahl>('proNutzungstag');
   const [bestand, setBestand] = useState<'aktiv' | 'frueher'>('aktiv');
   const [richtung, setRichtung] = useState<Richtung>('teuer');
 
   if (!daten) return <Ladezustand fehler={fehler} neuLaden={neuLaden} />;
-  const { gegenstaende, ausloeser } = daten;
+  const { gegenstaende, ausloeser, hinweise } = daten;
   if (gegenstaende.length === 0) {
     return (
       <main className="leerstand">
@@ -95,6 +120,7 @@ export function Uebersicht() {
     <main>
       <h1 className="nur-vorlesen">Übersicht</h1>
       <Schnellknoepfe liste={ausloeser} neuLaden={neuLaden} />
+      <Faellig hinweise={hinweise} />
       <div className="filter">
         <Auswahl titel="Bestand" werte={{ aktiv: 'Aktiv', frueher: 'Nicht mehr da' }} wert={bestand} waehle={setBestand} />
         <Auswahl titel="Kosten anzeigen" werte={{ proNutzungstag: 'Pro Nutzung', proBesitztag: 'Pro Tag' }} wert={nach} waehle={setNach} />
@@ -111,7 +137,12 @@ export function Uebersicht() {
       {gezeigt.length === 0 && <p className="hinweis">{bestand === 'aktiv' ? 'Gerade nichts Aktives.' : 'Noch alles da.'}</p>}
       <ul className="liste">
         {gezeigt.map((u) => (
-          <Zeile key={u.gegenstand.id} eintrag={u} nach={nach} />
+          <Zeile
+            key={u.gegenstand.id}
+            eintrag={u}
+            nach={nach}
+            faellig={hinweise.filter((h) => h.zustand === 'faellig' && h.gegenstandId === u.gegenstand.id)}
+          />
         ))}
       </ul>
     </main>

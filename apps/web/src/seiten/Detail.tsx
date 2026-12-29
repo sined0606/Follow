@@ -6,6 +6,7 @@ import { datumText, euro, heute, kostenText } from '../format.ts';
 import { gehe, Link } from '../router.tsx';
 import { Ausleihen, Zurueckbekommen } from './DetailAusleihen.tsx';
 import { Dokumente } from './DetailDokumente.tsx';
+import { Fristen } from './DetailFristen.tsx';
 import { Nutzungen } from './DetailNutzungen.tsx';
 import { Verlauf } from './DetailVerlauf.tsx';
 import { STATUSNAMEN } from './GegenstandFormular.tsx';
@@ -113,6 +114,7 @@ export function Detail({ id }: { id: string }) {
         <>
           <Kennzahlen d={d} />
           <Heute d={d} neuLaden={neuLaden} />
+          <Fristen d={d} neuLaden={neuLaden} />
           {g.notiz && (
             <Karte symbol={StickyNote} titel="Notiz">
               <p className="notiz">{g.notiz}</p>

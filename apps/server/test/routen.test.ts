@@ -97,6 +97,53 @@ describe('Verlauf und Ausleihen', () => {
   });
 });
 
+describe('Warnungen', () => {
+  const daten = {
+    titel: 'Imprägnieren', art: 'wartung', dauer: 3, einheit: 'monate', nutzungen: 50,
+    zaehltAb: '2026-01-01', zuletztErledigt: null, vorwarnTage: 30,
+  };
+
+  it('anlegen, als Hinweis sehen, erledigen, ändern, löschen', async () => {
+    const { anna, neuerGegenstand } = testServer();
+    const id = await neuerGegenstand();
+    const neu = await anna('POST', `/api/gegenstaende/${id}/fristen`, daten);
+    expect(neu.statusCode).toBe(201);
+    const frist = neu.json<{ id: string }>().id;
+    expect(neu.json()).toEqual({ id: frist, gegenstandId: id, ...daten });
+
+    const hinweise = await anna('GET', '/api/hinweise');
+    expect(hinweise.statusCode).toBe(200);
+    expect(hinweise.json()).toEqual([
+      {
+        kennung: expect.any(String) as string, gegenstandId: id, gegenstandName: 'Wanderschuhe',
+        titel: 'Imprägnieren', art: 'wartung', zustand: 'faellig', faelligAm: '2026-04-01', nochNutzungen: 50,
+      },
+    ]);
+
+    const erledigt = await anna('POST', `/api/fristen/${frist}/erledigt`, { datum: '2026-04-10', betragCent: 900 });
+    expect(erledigt.statusCode).toBe(200);
+    expect(erledigt.json()).toMatchObject({ zuletztErledigt: '2026-04-10' });
+    expect((await anna('GET', '/api/hinweise')).json()).toEqual([]);
+    expect((await anna('GET', `/api/gegenstaende/${id}`)).json()).toMatchObject({
+      verlauf: [{ art: 'pflege', text: 'Imprägnieren', betragCent: 900 }],
+      fristen: [{ frist: { id: frist }, stand: { zustand: 'ok', faelligAm: '2026-07-10', nutzungen: 0 } }],
+    });
+
+    const geaendert = await anna('PUT', `/api/fristen/${frist}`, { ...daten, titel: 'Wachsen' });
+    expect(geaendert.statusCode).toBe(200);
+    expect(geaendert.json()).toMatchObject({ titel: 'Wachsen', zuletztErledigt: null });
+    expect((await anna('DELETE', `/api/fristen/${frist}`)).statusCode).toBe(204);
+  });
+
+  it('lehnt Unsinn mit 400 ab', async () => {
+    const { anna, neuerGegenstand } = testServer();
+    const url = `/api/gegenstaende/${await neuerGegenstand()}/fristen`;
+    for (const teil of [{ einheit: 'wochen' }, { art: 'x' }, { dauer: 0 }, { zaehltAb: '2026-02-30' }, { userId: 'bea' }]) {
+      expect((await anna('POST', url, { ...daten, ...teil })).statusCode).toBe(400);
+    }
+  });
+});
+
 describe('Dokumente', () => {
   it('hochladen, laden, löschen', async () => {
     const { anna, neuerGegenstand, hochladen, dateien } = testServer();

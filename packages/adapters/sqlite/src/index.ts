@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 import { CamelCasePlugin, Kysely, SqliteDialect } from 'kysely';
 import { Migrator } from 'kysely/migration';
 import * as start from './migrationen/001_start.ts';
+import * as fristen from './migrationen/002_fristen.ts';
 import { repositories } from './repositories.ts';
 
 export interface SqliteSpeicher {
@@ -13,7 +14,7 @@ export interface SqliteSpeicher {
 async function migriere(db: Kysely<unknown>): Promise<void> {
   const migrator = new Migrator({
     db,
-    provider: { getMigrations: () => Promise.resolve({ '001_start': start }) },
+    provider: { getMigrations: () => Promise.resolve({ '001_start': start, '002_fristen': fristen }) },
     // Eigene Namen, damit nichts mit anderen Werkzeugen auf derselben Datei kollidiert.
     migrationTableName: 'follow_migration',
     migrationLockTableName: 'follow_migration_lock',

@@ -4,9 +4,11 @@ import type {
   Ausloeser,
   Dokument,
   EingetrageneNutzung,
+  Frist,
   Gegenstand,
   GegenstandDetails,
   GegenstandUebersicht,
+  Hinweis,
   Nutzung,
   Verlaufseintrag,
 } from '@follow/core';
@@ -51,6 +53,30 @@ export const verlaufAntwort = (e: Verlaufseintrag) => ({
   betragCent: e.betragCent,
 });
 
+export const fristAntwort = (f: Frist) => ({
+  id: f.id,
+  gegenstandId: f.gegenstandId,
+  titel: f.titel,
+  art: f.art,
+  dauer: f.dauer,
+  einheit: f.einheit,
+  nutzungen: f.nutzungen,
+  zaehltAb: f.zaehltAb,
+  zuletztErledigt: f.zuletztErledigt,
+  vorwarnTage: f.vorwarnTage,
+});
+
+export const hinweisAntwort = (h: Hinweis) => ({
+  kennung: h.kennung,
+  gegenstandId: h.gegenstandId,
+  gegenstandName: h.gegenstandName,
+  titel: h.titel,
+  art: h.art,
+  zustand: h.zustand,
+  faelligAm: h.faelligAm,
+  nochNutzungen: h.nochNutzungen,
+});
+
 export const ausleiheAntwort = (a: Ausleihe) => ({
   id: a.id,
   gegenstandId: a.gegenstandId,
@@ -78,6 +104,7 @@ export const detailsAntwort = (d: GegenstandDetails) => ({
   ...uebersichtAntwort(d),
   nutzungen: d.nutzungen.map(nutzungAntwort),
   verlauf: d.verlauf.map(verlaufAntwort),
+  fristen: d.fristen.map(({ frist, stand }) => ({ frist: fristAntwort(frist), stand })),
   ausleihen: d.ausleihen.map(ausleiheAntwort),
   dokumente: d.dokumente.map(dokumentAntwort),
 });

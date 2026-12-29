@@ -14,7 +14,10 @@ let anfragen: string[];
 /** Ersetzt nur das Netz. Alles andere ist die echte App. */
 beforeEach(() => {
   anfragen = [];
-  routen = { 'GET /anmeldung': () => [200, { angemeldet: true, eingerichtet: true, email: 'a@x.org', sso: null }] };
+  routen = {
+    'GET /anmeldung': () => [200, { angemeldet: true, eingerichtet: true, email: 'a@x.org', sso: null }],
+    'GET /hinweise': () => [200, []],
+  };
   vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
     const name = `${init.method ?? 'GET'} ${url.replace('/api', '')}`;
     anfragen.push(name);
@@ -42,7 +45,7 @@ function details(nutzungstage: number, mehr: object = {}) {
   return {
     gegenstand: SCHUHE,
     kennzahlen: { besitztage: 100, nutzungstage, einfach: kosten, echt: kosten },
-    verliehenAn: null, nutzungen: [], verlauf: [], ausleihen: [], dokumente: [], ...mehr,
+    verliehenAn: null, nutzungen: [], verlauf: [], fristen: [], ausleihen: [], dokumente: [], ...mehr,
   };
 }
 const NUTZUNG = {
@@ -236,6 +239,154 @@ describe('Detailseite', () => {
     render(<App />);
     expect((await screen.findAllByText(boese)).length).toBeGreaterThan(0);
     expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+});
+
+/** Kalendertag, der so viele Tage von heute entfernt ist. */
+const inTagen = (tage: number) => new Date(Date.parse(heute()) + tage * 86_400_000).toISOString().slice(0, 10);
+
+describe('Warnungen', () => {
+  const HINWEIS = {
+    kennung: 'k1', gegenstandId: 'g1', gegenstandName: 'Wanderschuhe', titel: 'Lebensdauer',
+    art: 'alter', zustand: 'faellig', faelligAm: inTagen(-3), nochNutzungen: null,
+  };
+  const FRIST = {
+    id: 'f1', gegenstandId: 'g1', titel: 'Imprägnieren', art: 'wartung', dauer: 6, einheit: 'monate', nutzungen: 50,
+    zaehltAb: '2026-01-01', zuletztErledigt: null, vorwarnTage: 30,
+  };
+  const detailseite = async (fristen: object[]) => {
+    routen['GET /gegenstaende/g1'] = () => [200, details(1, { fristen })];
+    history.replaceState(null, '', '/gegenstand/g1');
+    render(<App />);
+    await screen.findByText('Warnungen');
+  };
+
+  test.each<[string, object]>([
+    ['Zu alt seit 3 Tagen', {}],
+    ['Zu alt seit 60 Tagen', { faelligAm: inTagen(-60) }],
+    ['Zu alt seit 20.05.2016', { faelligAm: '2016-05-20' }],
+    ['Zu alt seit heute', { faelligAm: heute() }],
+    ['Zu warten seit 1 Tag', { art: 'wartung', faelligAm: inTagen(-1) }],
+    ['Bald: in 12 Tagen', { zustand: 'bald', faelligAm: inTagen(12) }],
+    ['Bald: noch 4 Nutzungen', { zustand: 'bald', faelligAm: null, nochNutzungen: 4 }],
+    ['Bald: in 200 Tagen oder noch 1 Nutzung', { zustand: 'bald', faelligAm: inTagen(200), nochNutzungen: 1 }],
+  ])('Übersicht nennt „%s“', async (text, teil) => {
+    routen['GET /gegenstaende'] = () => [200, [details(1)]];
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /hinweise'] = () => [200, [{ ...HINWEIS, ...teil }]];
+    render(<App />);
+    const karte = (await screen.findByRole('heading', { name: 'Fällig' })).closest('section') as HTMLElement;
+    expect(within(karte).getByText(text)).toBeTruthy();
+    await userEvent.click(within(karte).getByRole('link', { name: /Wanderschuhe.*Lebensdauer/ }));
+    expect(location.pathname).toBe('/gegenstand/g1');
+  });
+
+  test('die Liste markiert Fälliges, die Karte fehlt ohne Hinweise', async () => {
+    routen['GET /gegenstaende'] = () => [200, [details(1), details(1, { gegenstand: { ...SCHUHE, id: 'g2', name: 'Seil' } })]];
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /hinweise'] = () => [200, [HINWEIS, { ...HINWEIS, kennung: 'k2', gegenstandId: 'g2', zustand: 'bald' }]];
+    render(<App />);
+    expect(await screen.findAllByText('Zu alt')).toHaveLength(1);
+    cleanup();
+    routen['GET /hinweise'] = () => [200, []];
+    render(<App />);
+    await screen.findByText('Seil');
+    expect(screen.queryByText('Zu alt')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Fällig' })).toBeNull();
+  });
+
+  test('Lebensdauer eintragen: zählt ab Kaufdatum, ohne „Zuletzt erledigt“', async () => {
+    let gesendet: unknown;
+    routen['POST /gegenstaende/g1/fristen'] = (body) => {
+      gesendet = body;
+      return [201, FRIST];
+    };
+    await detailseite([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Warnung hinzufügen' }));
+    await userEvent.selectOptions(screen.getByLabelText('Art'), 'alter');
+    expect(screen.queryByLabelText('Zuletzt erledigt')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Was'), 'Lebensdauer');
+    await userEvent.type(screen.getByLabelText('Dauer'), '10');
+    await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'jahre');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(gesendet).toEqual({
+        titel: 'Lebensdauer', art: 'alter', dauer: 10, einheit: 'jahre', nutzungen: null,
+        zaehltAb: '2026-01-01', zuletztErledigt: null, vorwarnTage: 30,
+      }),
+    );
+  });
+
+  test('nur nach Nutzungen: Dauer und Einheit bleiben leer', async () => {
+    let gesendet: unknown;
+    routen['POST /gegenstaende/g1/fristen'] = (body) => {
+      gesendet = body;
+      return [201, FRIST];
+    };
+    await detailseite([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Warnung hinzufügen' }));
+    await userEvent.type(screen.getByLabelText('Was'), 'Imprägnieren');
+    await userEvent.type(screen.getByLabelText('Nutzungen'), '50');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gesendet).toMatchObject({ art: 'wartung', dauer: null, einheit: null, nutzungen: 50 }));
+  });
+
+  test('zeigt Intervall und Stand, „Erledigt“ nur bei Wartung', async () => {
+    let gesendet: unknown;
+    routen['POST /fristen/f1/erledigt'] = (body) => {
+      gesendet = body;
+      return [200, FRIST];
+    };
+    const alt = { ...FRIST, id: 'f2', titel: 'Lebensdauer', art: 'alter', dauer: 1, einheit: 'jahre', nutzungen: null };
+    await detailseite([
+      { frist: FRIST, stand: { zustand: 'faellig', faelligAm: '2026-07-01', nutzungen: 12 } },
+      { frist: alt, stand: { zustand: 'ok', faelligAm: '2027-01-01', nutzungen: 12 } },
+    ]);
+    expect(screen.getByText('alle 6 Monate oder 50 Nutzungen · 12 von 50 · fällig seit 01.07.2026')).toBeTruthy();
+    expect(screen.getByText('nach 1 Jahr · bis 01.01.2027')).toBeTruthy();
+    expect(screen.getByText('Zu warten')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Erledigt' }));
+    await userEvent.type(screen.getByLabelText('Betrag'), '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Eintragen' }));
+    await waitFor(() => expect(gesendet).toEqual({ datum: heute(), betragCent: 12_00 }));
+  });
+
+  test.each<[string, object]>([
+    ['jedes Jahr · bis 01.01.2027', { dauer: 1, einheit: 'jahre', nutzungen: null }],
+    ['jeden Monat oder 5 Nutzungen · 2 von 5 · bis 01.01.2027', { dauer: 1, nutzungen: 5 }],
+    ['jeden Tag · bis 01.01.2027', { dauer: 1, einheit: 'tage', nutzungen: null }],
+    ['jede Nutzung · 2 von 1 · bis 01.01.2027', { dauer: null, einheit: null, nutzungen: 1 }],
+  ])('Intervall liest sich als „%s“', async (text, teil) => {
+    await detailseite([{ frist: { ...FRIST, ...teil }, stand: { zustand: 'ok', faelligAm: '2027-01-01', nutzungen: 2 } }]);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  test('ehemalige Gegenstände zeigen keine Markierung und kein „Erledigt“', async () => {
+    await detailseite([{ frist: FRIST, stand: null }]);
+    expect(screen.getByText('Imprägnieren')).toBeTruthy();
+    expect(screen.queryByText('Zu warten')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erledigt' })).toBeNull();
+  });
+
+  test('bearbeiten behält das letzte „Erledigt“, löschen geht auch', async () => {
+    let gesendet: unknown;
+    routen['PUT /fristen/f1'] = (body) => {
+      gesendet = body;
+      return [200, FRIST];
+    };
+    routen['DELETE /fristen/f1'] = () => [204];
+    await detailseite([{ frist: { ...FRIST, zuletztErledigt: '2026-03-01' }, stand: { zustand: 'ok', faelligAm: '2026-09-01', nutzungen: 0 } }]);
+    await userEvent.click(screen.getByRole('button', { name: /Imprägnieren/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(gesendet).toEqual({
+        titel: 'Imprägnieren', art: 'wartung', dauer: 6, einheit: 'monate', nutzungen: 50,
+        zaehltAb: '2026-01-01', zuletztErledigt: '2026-03-01', vorwarnTage: 30,
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /Imprägnieren/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Warnung löschen' }));
+    await waitFor(() => expect(anfragen).toContain('DELETE /fristen/f1'));
   });
 });
 

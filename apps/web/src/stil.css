@@ -168,6 +168,25 @@ dialog > header {
   font-size: 0.75rem;
   font-weight: 500;
 }
+.marke-faellig,
+.marke-bald {
+  flex: none;
+  display: inline-block;
+  max-width: 60%;
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.8rem;
+  background: var(--gelb);
+  color: var(--tinte);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.marke-faellig {
+  background: #b3261e;
+  color: #fff;
+}
+.zeile .marke-faellig {
+  margin: 0.25rem 0.3rem 0 0;
+}
 .avatar {
   flex: none;
   display: grid;
@@ -345,6 +364,9 @@ button:disabled {
 .filter .auswahl:first-child button {
   flex: 1;
 }
+.karte + .filter {
+  margin-top: 1rem;
+}
 .liste,
 .eintraege {
   list-style: none;
@@ -493,6 +515,9 @@ tbody tr {
 }
 .eintraege a {
   text-decoration: none;
+}
+.eintraege a.eintrag {
+  color: inherit;
 }
 .eintraege .still {
   padding-inline: 0.3rem;

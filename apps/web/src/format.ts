@@ -1,4 +1,4 @@
-import type { Anteil } from './api.ts';
+import { EINHEITEN, FRISTARTEN, type Anteil, type FristDaten, type Hinweis } from './api.ts';
 
 const EURO = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -36,3 +36,40 @@ export const centAlsEingabe = (cent: number | null): string =>
     : `${String(Math.trunc(cent / 100))},${String(cent % 100).padStart(2, '0')}`;
 
 export const tageText = (anzahl: number): string => (anzahl === 1 ? '1 Tag' : `${String(anzahl)} Tage`);
+
+/** Nach „in“ und „seit“ */
+const tagenText = (anzahl: number): string => (anzahl === 1 ? '1 Tag' : `${String(anzahl)} Tagen`);
+
+const nutzungenText = (anzahl: number): string => `${String(anzahl)} ${anzahl === 1 ? 'Nutzung' : 'Nutzungen'}`;
+
+/** z. B. „nach 10 Jahren“ oder „alle 6 Monate oder 50 Nutzungen“ */
+export function intervallText({ art, dauer, einheit, nutzungen }: FristDaten): string {
+  const [einzahl, mehrzahl, jedes] = EINHEITEN[einheit ?? 'tage'];
+  const nutzung = nutzungen === null ? [] : [nutzungenText(nutzungen)];
+  if (art === 'alter') {
+    const zeit = dauer === null ? [] : [`${String(dauer)} ${dauer === 1 ? einzahl : dativ(mehrzahl)}`];
+    return `nach ${[...zeit, ...nutzung].join(' oder ')}`;
+  }
+  if (dauer === null) return nutzungen === 1 ? 'jede Nutzung' : `alle ${nutzung.join('')}`;
+  return [dauer === 1 ? jedes : `alle ${String(dauer)} ${mehrzahl}`, ...nutzung].join(' oder ');
+}
+const dativ = (mehrzahl: string): string => `${mehrzahl}n`;
+
+/** z. B. „Zu alt seit 3 Tagen“ oder „Bald: in 12 Tagen“ */
+export function hinweisText({ art, zustand, faelligAm, nochNutzungen }: Hinweis): string {
+  const abstand = faelligAm === null ? null : Math.round((Date.parse(faelligAm) - Date.parse(heute())) / 86_400_000);
+  if (zustand === 'faellig') {
+    const seit =
+      faelligAm === null || abstand === null || abstand === 0
+        ? 'heute'
+        : abstand < -60
+          ? datumText(faelligAm)
+          : tagenText(-abstand);
+    return `${FRISTARTEN[art]} seit ${seit}`;
+  }
+  const rest = [
+    abstand !== null && `in ${tagenText(abstand)}`,
+    nochNutzungen !== null && `noch ${nutzungenText(nochNutzungen)}`,
+  ].filter(Boolean);
+  return `Bald: ${rest.join(' oder ')}`;
+}

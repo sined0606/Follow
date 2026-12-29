@@ -1,4 +1,4 @@
-import { kalendertag, STATUS, VERLAUFSARTEN } from '@follow/core';
+import { EINHEITEN, FRISTARTEN, kalendertag, STATUS, VERLAUFSARTEN } from '@follow/core';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -36,6 +36,18 @@ export const verlaufDaten = z.strictObject({
   text: z.string(),
   betragCent: cent.nullable(),
 });
+
+export const fristDaten = z.strictObject({
+  titel: z.string(),
+  art: z.enum(FRISTARTEN),
+  dauer: z.number().nullable(),
+  einheit: z.enum(EINHEITEN).nullable(),
+  nutzungen: z.number().nullable(),
+  zaehltAb: datum,
+  zuletztErledigt: datum.nullable(),
+  vorwarnTage: z.number(),
+});
+export const erledigtDaten = z.strictObject({ datum, betragCent: cent.nullable() });
 
 export const nutzungDaten = z.strictObject({ datum });
 export const umbuchung = z.strictObject({ gegenstandId: z.string() });

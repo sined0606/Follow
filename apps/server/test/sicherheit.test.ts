@@ -20,6 +20,11 @@ async function bestand() {
   const verlauf = (await anna('POST', `/api/gegenstaende/${gegenstand}/verlauf`, eintrag)).json<{
     id: string;
   }>().id;
+  const frist = {
+    titel: 'Wachsen', art: 'wartung', dauer: 1, einheit: 'monate', nutzungen: null,
+    zaehltAb: '2026-01-01', zuletztErledigt: null, vorwarnTage: 30,
+  };
+  const fristId = (await anna('POST', `/api/gegenstaende/${gegenstand}/fristen`, frist)).json<{ id: string }>().id;
   const ausleihe = (
     await anna('POST', `/api/gegenstaende/${gegenstand}/ausleihen`, {
       anWen: 'Ben',
@@ -27,7 +32,7 @@ async function bestand() {
     })
   ).json<{ id: string }>().id;
   const dokument = (await hochladen(gegenstand)).json<{ id: string }>().id;
-  return { ...app, gegenstand, ausloeser, ausloesung, nutzung, verlauf, eintrag, ausleihe, dokument };
+  return { ...app, gegenstand, ausloeser, ausloesung, nutzung, verlauf, eintrag, frist, fristId, ausleihe, dokument };
 }
 
 const OFFEN = [
@@ -137,6 +142,10 @@ describe('Trennung der Nutzer', () => {
       await bea('POST', `${g}/verlauf`, a.eintrag),
       await bea('PUT', `/api/verlauf/${verlauf}`, a.eintrag),
       await bea('DELETE', `/api/verlauf/${verlauf}`),
+      await bea('POST', `${g}/fristen`, a.frist),
+      await bea('PUT', `/api/fristen/${a.fristId}`, a.frist),
+      await bea('POST', `/api/fristen/${a.fristId}/erledigt`, { datum: '2026-04-10', betragCent: null }),
+      await bea('DELETE', `/api/fristen/${a.fristId}`),
       await bea('POST', `${g}/ausleihen`, { anWen: 'Eve', von: '2026-04-10' }),
       await bea('POST', `/api/ausleihen/${ausleihe}/zurueck`, { zurueckAm: '2026-04-10' }),
       await bea('DELETE', `/api/ausleihen/${ausleihe}`),
@@ -160,6 +169,7 @@ describe('Trennung der Nutzer', () => {
     expect((await bea('GET', '/api/ausloeser')).json()).toMatchObject([
       { ausloeser: { id: eigenerAusloeser }, gegenstandIds: [] },
     ]);
+    expect((await bea('GET', '/api/hinweise')).json()).toEqual([]);
     expect(await stand()).toEqual(vorher);
   });
 });
@@ -180,6 +190,10 @@ describe('Antworten', () => {
       await anna('POST', `/api/ausleihen/${ausleihe}/zurueck`, { zurueckAm: '2026-04-10' }),
       await anna('POST', `${g}/heute-benutzt`),
       await anna('POST', `${g}/nutzungen`, { datum: '2026-03-01' }),
+      await anna('GET', '/api/hinweise'),
+      await anna('POST', `${g}/fristen`, a.frist),
+      await anna('PUT', `/api/fristen/${a.fristId}`, a.frist),
+      await anna('POST', `/api/fristen/${a.fristId}/erledigt`, { datum: '2026-04-10', betragCent: null }),
       await anna('POST', `${g}/ausleihen`, { anWen: 'Cem', von: '2026-04-10' }),
       await a.hochladen(gegenstand),
       await anna('GET', '/api/ausloeser'),

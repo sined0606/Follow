@@ -47,6 +47,42 @@ export interface VerlaufDaten {
 export interface Verlaufseintrag extends VerlaufDaten {
   id: string;
 }
+/** Einzahl, Mehrzahl und Wiederholung */
+export const EINHEITEN = {
+  tage: ['Tag', 'Tage', 'jeden Tag'],
+  monate: ['Monat', 'Monate', 'jeden Monat'],
+  jahre: ['Jahr', 'Jahre', 'jedes Jahr'],
+} as const;
+export type Einheit = keyof typeof EINHEITEN;
+export const FRISTARTEN = { alter: 'Zu alt', wartung: 'Zu warten' };
+export interface FristDaten {
+  titel: string;
+  art: keyof typeof FRISTARTEN;
+  dauer: number | null;
+  einheit: Einheit | null;
+  nutzungen: number | null;
+  zaehltAb: string;
+  zuletztErledigt: string | null;
+  vorwarnTage: number;
+}
+export interface Frist extends FristDaten {
+  id: string;
+}
+export interface FristMitStand {
+  frist: Frist;
+  /** null bei Gegenständen, die nicht mehr da sind */
+  stand: { zustand: 'ok' | 'bald' | 'faellig'; faelligAm: string | null; nutzungen: number } | null;
+}
+export interface Hinweis {
+  kennung: string;
+  gegenstandId: string;
+  gegenstandName: string;
+  titel: string;
+  art: Frist['art'];
+  zustand: 'bald' | 'faellig';
+  faelligAm: string | null;
+  nochNutzungen: number | null;
+}
 export interface Ausleihe {
   id: string;
   anWen: string;
@@ -62,6 +98,7 @@ export interface Dokument {
 export interface Details extends Uebersicht {
   nutzungen: Nutzung[];
   verlauf: Verlaufseintrag[];
+  fristen: FristMitStand[];
   ausleihen: Ausleihe[];
   dokumente: Dokument[];
 }
@@ -177,6 +214,13 @@ export const api = {
   verlaufAnlegen: (gId: string, daten: VerlaufDaten) => rufe('POST', `${g(gId)}/verlauf`, daten),
   verlaufAendern: (vId: string, daten: VerlaufDaten) => rufe('PUT', `/verlauf/${id(vId)}`, daten),
   verlaufLoeschen: (vId: string) => rufe('DELETE', `/verlauf/${id(vId)}`),
+
+  hinweise: () => rufe('GET', '/hinweise') as Promise<Hinweis[]>,
+  fristAnlegen: (gId: string, daten: FristDaten) => rufe('POST', `${g(gId)}/fristen`, daten),
+  fristAendern: (fId: string, daten: FristDaten) => rufe('PUT', `/fristen/${id(fId)}`, daten),
+  fristErledigen: (fId: string, datum: string, betragCent: number | null) =>
+    rufe('POST', `/fristen/${id(fId)}/erledigt`, { datum, betragCent }),
+  fristLoeschen: (fId: string) => rufe('DELETE', `/fristen/${id(fId)}`),
 
   verleihen: (gId: string, anWen: string, von: string) => rufe('POST', `${g(gId)}/ausleihen`, { anWen, von }),
   zurueck: (lId: string, zurueckAm: string) => rufe('POST', `/ausleihen/${id(lId)}/zurueck`, { zurueckAm }),

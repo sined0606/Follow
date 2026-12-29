@@ -8,6 +8,7 @@ import type { Repositories } from '../ports/speicher.ts';
 import type { Umgebung } from '../ports/umgebung.ts';
 import { werteAlleAus } from '../triggers/auswertung.ts';
 import type { Kalendertag } from '../time/kalender.ts';
+import { mitStand, type FristMitStand } from './fristen.ts';
 import { gefunden, heuteInBerlin } from './gemeinsam.ts';
 
 export interface GegenstandUebersicht {
@@ -21,6 +22,7 @@ export interface GegenstandDetails extends GegenstandUebersicht {
   /** Neueste zuerst, ohne entfernte. */
   readonly nutzungen: Nutzung[];
   readonly verlauf: Verlaufseintrag[];
+  readonly fristen: FristMitStand[];
   readonly ausleihen: Ausleihe[];
   readonly dokumente: Dokument[];
 }
@@ -43,6 +45,7 @@ async function ladeDetails(
     verliehenAn: ausleihen.find((a) => a.zurueckAm === null)?.anWen ?? null,
     nutzungen: neuesteZuerst(nutzungen.filter((n) => !n.entfernt), (n) => n.datum),
     verlauf: neuesteZuerst(verlauf, (e) => e.datum),
+    fristen: (await r.fristen.fuerGegenstand(userId, id)).map((f) => mitStand(gegenstand, f, nutzungen, heute)),
     ausleihen: neuesteZuerst(ausleihen, (a) => a.von),
     dokumente: neuesteZuerst(await r.dokumente.fuerGegenstand(userId, id), (d) => d.hochgeladenAm),
   };

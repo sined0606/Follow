@@ -1,5 +1,5 @@
-import { besitztage, inBesitz, type Gegenstand } from '../domain/gegenstand.ts';
-import type { Nutzung } from '../domain/nutzung.ts';
+import { besitztage, type Gegenstand } from '../domain/gegenstand.ts';
+import { nutzungstage, type Nutzung } from '../domain/nutzung.ts';
 import type { Verlaufseintrag } from '../domain/verlauf.ts';
 import type { Kalendertag } from '../time/kalender.ts';
 
@@ -31,9 +31,7 @@ export function kennzahlen(
   heute: Kalendertag,
 ): Kennzahlen {
   const tageBesitz = besitztage(gegenstand, heute);
-  const tageNutzung = new Set(
-    nutzungen.filter((n) => !n.entfernt && inBesitz(gegenstand, n.datum)).map((n) => n.datum),
-  ).size;
+  const tageNutzung = nutzungstage(gegenstand, nutzungen).length;
   const folgekosten = verlauf.reduce((summe, e) => summe + (e.betragCent ?? 0), 0);
 
   const kosten = (gesamtCent: number): Kosten => ({

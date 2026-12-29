@@ -79,8 +79,27 @@ describe('SQLite', () => {
       expect(await r.ausloesungen.finde('anna', 'a1')).toEqual(meldung);
     });
     const db = roh(datei);
-    expect(db.prepare('SELECT name FROM follow_migration').all()).toEqual([{ name: '001_start' }]);
+    expect(db.prepare('SELECT name FROM follow_migration').all()).toEqual([
+      { name: '001_start' },
+      { name: '002_fristen' },
+    ]);
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
+  });
+
+  test('eine Datenbank aus v0.1.0 bekommt neue Tabellen und behält ihre Daten', async () => {
+    const datei = await tempDatei();
+    const erste = await oeffneSqlite(datei);
+    await erste.speicher.transaktion((r) => r.gegenstaende.speichere('anna', ding));
+    await erste.schliesse();
+    const alt = new Database(datei);
+    alt.exec("DROP TABLE fristen; DELETE FROM follow_migration WHERE name <> '001_start'");
+    alt.close();
+
+    const { speicher } = await oeffne(datei);
+    await speicher.transaktion(async (r) => {
+      expect(await r.gegenstaende.liste('anna')).toEqual([ding]);
+      expect(await r.fristen.fuerGegenstand('anna', 'g1')).toEqual([]);
+    });
   });
 
   test('eine Auslösung lässt sich auch per SQL nicht ändern', async () => {

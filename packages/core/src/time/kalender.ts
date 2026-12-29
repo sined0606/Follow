@@ -7,6 +7,10 @@ export type Kalendertag = string & { readonly __art: 'Kalendertag' };
 /** Zeitpunkt in UTC auf die Millisekunde. Feste Länge, daher als Text vergleichbar. */
 export type Zeitpunkt = string & { readonly __art: 'Zeitpunkt' };
 
+/** Einheiten für Zeitspannen */
+export const EINHEITEN = ['tage', 'monate', 'jahre'] as const;
+export type Einheit = (typeof EINHEITEN)[number];
+
 const ZEITZONE = 'Europe/Berlin';
 
 export function kalendertag(text: string): Kalendertag {
@@ -37,6 +41,15 @@ export function tagInBerlin(zeit: Zeitpunkt): Kalendertag {
 
 /** Anzahl der Tage von „von“ bis „bis“, beide mitgezählt. 0, wenn „bis“ davor liegt. */
 export function tageInklusive(von: Kalendertag, bis: Kalendertag): number {
-  const abstand = Temporal.PlainDate.from(von).until(bis, { largestUnit: 'day' }).days;
-  return Math.max(0, abstand + 1);
+  return Math.max(0, tageZwischen(von, bis) + 1);
+}
+
+export function tageZwischen(von: Kalendertag, bis: Kalendertag): number {
+  return Temporal.PlainDate.from(von).until(bis, { largestUnit: 'day' }).days;
+}
+
+/** Fehlt der Tag im Zielmonat, gilt dessen letzter: 31. Januar plus 1 Monat ist der 28. Februar. */
+export function plus(tag: Kalendertag, dauer: number, einheit: Einheit): Kalendertag {
+  const spanne = { tage: { days: dauer }, monate: { months: dauer }, jahre: { years: dauer } }[einheit];
+  return Temporal.PlainDate.from(tag).add(spanne).toString() as Kalendertag;
 }

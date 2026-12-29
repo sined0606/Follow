@@ -1,6 +1,7 @@
 import type { Ausleihe } from '../domain/ausleihe.ts';
 import type { Ausloeser, Ausloesung, Verknuepfung, Zuordnung } from '../domain/ausloeser.ts';
 import type { Dokument } from '../domain/dokument.ts';
+import type { Frist } from '../domain/frist.ts';
 import type { Gegenstand } from '../domain/gegenstand.ts';
 import type { Nutzung } from '../domain/nutzung.ts';
 import type { Verlaufseintrag } from '../domain/verlauf.ts';
@@ -26,6 +27,7 @@ export interface Repositories {
   readonly gegenstaende: Ablage<Gegenstand> & { liste(userId: string): Promise<Gegenstand[]> };
   readonly verlauf: AblageJeGegenstand<Verlaufseintrag>;
   readonly dokumente: AblageJeGegenstand<Dokument>;
+  readonly fristen: AblageJeGegenstand<Frist>;
   /** Höchstens eine offene Ausleihe je Gegenstand. */
   readonly ausleihen: AblageJeGegenstand<Ausleihe>;
   /** Eindeutig: Auslösung + Zuordnung, bei Hand-Nutzungen Gegenstand + Tag. */

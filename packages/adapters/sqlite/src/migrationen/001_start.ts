@@ -7,7 +7,7 @@ const verweis = (spalte: string, ziel: string) =>
 // SQLite verlangt alle Spalten vor den Tabellenregeln.
 const tabelle = (name: string, spalten: string[], regeln: string[] = []) =>
   `CREATE TABLE ${name} (${[KOPF, ...spalten, 'UNIQUE (user_id, id)', ...regeln].join(', ')}) STRICT`;
-const amGegenstand = (name: string, spalten: string[], regeln: string[] = []) =>
+export const amGegenstand = (name: string, spalten: string[], regeln: string[] = []) =>
   tabelle(
     name,
     ['gegenstand_id TEXT NOT NULL', ...spalten],
