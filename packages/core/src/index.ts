@@ -1,6 +1,7 @@
 export * from './costs/kennzahlen.ts';
 export * from './domain/ausleihe.ts';
 export * from './domain/ausloeser.ts';
+export type { Benachrichtigung } from './domain/benachrichtigung.ts';
 export * from './domain/dokument.ts';
 export * from './domain/fehler.ts';
 export {

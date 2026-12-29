@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { behandleFehler } from './fehler.ts';
 import { ausleihenRouten } from './routen/ausleihen.ts';
 import { ausloeserRouten } from './routen/ausloeser.ts';
+import { benachrichtigungenRouten } from './routen/benachrichtigungen.ts';
 import { dokumenteRouten } from './routen/dokumente.ts';
 import { fristenRouten } from './routen/fristen.ts';
 import { gegenstaendeRouten } from './routen/gegenstaende.ts';
@@ -109,6 +110,7 @@ export function baueServer(o: {
       nutzungenRouten(api, follow);
       verlaufRouten(api, follow);
       fristenRouten(api, follow);
+      benachrichtigungenRouten(api, follow);
       ausleihenRouten(api, follow);
       dokumenteRouten(api, follow);
       ausloeserRouten(api, follow, uhr);

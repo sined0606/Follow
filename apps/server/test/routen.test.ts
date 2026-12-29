@@ -135,6 +135,25 @@ describe('Warnungen', () => {
     expect((await anna('DELETE', `/api/fristen/${frist}`)).statusCode).toBe(204);
   });
 
+  it('Benachrichtigungen lesen und als gelesen markieren, löschen gibt es nicht', async () => {
+    const { anna, neuerGegenstand } = testServer();
+    const id = await neuerGegenstand();
+    await anna('POST', `/api/gegenstaende/${id}/fristen`, daten);
+    const liste = async () => (await anna('GET', '/api/benachrichtigungen')).json<{ id: string }[]>();
+    const vorher = await liste();
+    expect(vorher).toEqual([
+      {
+        id: expect.any(String) as string, gegenstandId: id, gegenstandName: 'Wanderschuhe', titel: 'Imprägnieren',
+        art: 'wartung', zustand: 'faellig', faelligAm: '2026-04-01', nochNutzungen: 50,
+        entstandenAm: '2026-04-10T10:00:00.000Z', gelesen: false,
+      },
+    ]);
+    const ids = vorher.map((b) => b.id);
+    expect((await anna('DELETE', `/api/benachrichtigungen/${ids[0] ?? ''}`)).statusCode).toBe(404);
+    expect((await anna('POST', '/api/benachrichtigungen/gelesen', { ids })).statusCode).toBe(204);
+    expect(await liste()).toEqual([{ ...vorher[0], gelesen: true }]);
+  });
+
   it('lehnt Unsinn mit 400 ab', async () => {
     const { anna, neuerGegenstand } = testServer();
     const url = `/api/gegenstaende/${await neuerGegenstand()}/fristen`;

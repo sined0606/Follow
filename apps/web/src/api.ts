@@ -83,6 +83,13 @@ export interface Hinweis {
   faelligAm: string | null;
   nochNutzungen: number | null;
 }
+export interface Benachrichtigung extends Omit<Hinweis, 'kennung' | 'gegenstandId'> {
+  id: string;
+  /** null, wenn es den Gegenstand nicht mehr gibt */
+  gegenstandId: string | null;
+  entstandenAm: string;
+  gelesen: boolean;
+}
 export interface Ausleihe {
   id: string;
   anWen: string;
@@ -221,6 +228,9 @@ export const api = {
   fristErledigen: (fId: string, datum: string, betragCent: number | null) =>
     rufe('POST', `/fristen/${id(fId)}/erledigt`, { datum, betragCent }),
   fristLoeschen: (fId: string) => rufe('DELETE', `/fristen/${id(fId)}`),
+
+  benachrichtigungen: () => rufe('GET', '/benachrichtigungen') as Promise<Benachrichtigung[]>,
+  alsGelesen: (ids: string[]) => rufe('POST', '/benachrichtigungen/gelesen', { ids }),
 
   verleihen: (gId: string, anWen: string, von: string) => rufe('POST', `${g(gId)}/ausleihen`, { anWen, von }),
   zurueck: (lId: string, zurueckAm: string) => rufe('POST', `/ausleihen/${id(lId)}/zurueck`, { zurueckAm }),

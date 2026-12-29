@@ -1,4 +1,4 @@
-import { EINHEITEN, FRISTARTEN, type Anteil, type FristDaten, type Hinweis } from './api.ts';
+import { EINHEITEN, FRISTARTEN, type Anteil, type Benachrichtigung, type FristDaten, type Hinweis } from './api.ts';
 
 const EURO = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -72,4 +72,18 @@ export function hinweisText({ art, zustand, faelligAm, nochNutzungen }: Hinweis)
     nochNutzungen !== null && `noch ${nutzungenText(nochNutzungen)}`,
   ].filter(Boolean);
   return `Bald: ${rest.join(' oder ')}`;
+}
+
+/** Ohne „heute“ und „seit“, denn der Eintrag bleibt für immer stehen. */
+export function benachrichtigungText(b: Benachrichtigung): { was: string; wann: string } {
+  const art = FRISTARTEN[b.art];
+  const teile = [
+    b.titel,
+    b.faelligAm !== null && `fällig am ${datumText(b.faelligAm)}`,
+    b.zustand === 'bald' && b.nochNutzungen !== null && `noch ${nutzungenText(b.nochNutzungen)}`,
+  ];
+  return {
+    was: `${b.gegenstandName}: ${b.zustand === 'faellig' ? art : `Bald ${art.toLowerCase()}`}`,
+    wann: teile.filter(Boolean).join(' · '),
+  };
 }

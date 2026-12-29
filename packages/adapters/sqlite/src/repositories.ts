@@ -2,6 +2,7 @@ import type {
   Ausleihe,
   Ausloeser,
   Ausloesung,
+  Benachrichtigung,
   Dokument,
   Frist,
   Gegenstand,
@@ -74,6 +75,7 @@ export function repositories(db: Kysely<unknown>): Repositories {
       ...nutzung,
       fuerAusloesung: (userId, ausloesungId) => nutzung.suche(userId, ['ausloesungId', ausloesungId]),
     },
+    benachrichtigungen: ablage(unveraendert<Benachrichtigung>('benachrichtigungen')),
     ausloeser: ablage(ausloeser),
     zuordnungen: {
       ...zuordnung,

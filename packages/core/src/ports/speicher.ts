@@ -1,5 +1,6 @@
 import type { Ausleihe } from '../domain/ausleihe.ts';
 import type { Ausloeser, Ausloesung, Verknuepfung, Zuordnung } from '../domain/ausloeser.ts';
+import type { Benachrichtigung } from '../domain/benachrichtigung.ts';
 import type { Dokument } from '../domain/dokument.ts';
 import type { Frist } from '../domain/frist.ts';
 import type { Gegenstand } from '../domain/gegenstand.ts';
@@ -33,6 +34,10 @@ export interface Repositories {
   /** Eindeutig: Auslösung + Zuordnung, bei Hand-Nutzungen Gegenstand + Tag. */
   readonly nutzungen: AblageJeGegenstand<Nutzung> & {
     fuerAusloesung(userId: string, ausloesungId: string): Promise<Nutzung[]>;
+  };
+  /** Ohne Löschen. Eindeutig: Kennung + Zustand. */
+  readonly benachrichtigungen: Omit<Ablage<Benachrichtigung>, 'loesche'> & {
+    liste(userId: string): Promise<Benachrichtigung[]>;
   };
   readonly ausloeser: Omit<Ablage<Ausloeser>, 'loesche'> & {
     liste(userId: string): Promise<Ausloeser[]>;

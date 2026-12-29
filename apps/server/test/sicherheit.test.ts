@@ -118,6 +118,7 @@ describe('Trennung der Nutzer', () => {
     const stand = async () => ({
       details: (await anna('GET', `/api/gegenstaende/${gegenstand}`)).json<unknown>(),
       ausloeser: (await anna('GET', '/api/ausloeser')).json<unknown>(),
+      benachrichtigungen: (await anna('GET', '/api/benachrichtigungen')).json<unknown>(),
       dateien: a.dateien.anzahl(),
     });
     const vorher = await stand();
@@ -130,7 +131,10 @@ describe('Trennung der Nutzer', () => {
     }>().nutzung.id;
 
     const g = `/api/gegenstaende/${gegenstand}`;
+    const nachrichten = (await anna('GET', '/api/benachrichtigungen')).json<{ id: string }[]>().map((b) => b.id);
+    expect(nachrichten).toHaveLength(1);
     const versuche = [
+      await bea('POST', '/api/benachrichtigungen/gelesen', { ids: nachrichten }),
       await bea('GET', g),
       await bea('PUT', g, SCHUHE),
       await bea('DELETE', g),
@@ -170,6 +174,7 @@ describe('Trennung der Nutzer', () => {
       { ausloeser: { id: eigenerAusloeser }, gegenstandIds: [] },
     ]);
     expect((await bea('GET', '/api/hinweise')).json()).toEqual([]);
+    expect((await bea('GET', '/api/benachrichtigungen')).json()).toEqual([]);
     expect(await stand()).toEqual(vorher);
   });
 });
@@ -191,6 +196,7 @@ describe('Antworten', () => {
       await anna('POST', `${g}/heute-benutzt`),
       await anna('POST', `${g}/nutzungen`, { datum: '2026-03-01' }),
       await anna('GET', '/api/hinweise'),
+      await anna('GET', '/api/benachrichtigungen'),
       await anna('POST', `${g}/fristen`, a.frist),
       await anna('PUT', `/api/fristen/${a.fristId}`, a.frist),
       await anna('POST', `/api/fristen/${a.fristId}/erledigt`, { datum: '2026-04-10', betragCent: null }),

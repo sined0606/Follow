@@ -2,6 +2,7 @@ import { LayoutGrid, Plus, Tag, Zap } from 'lucide-react';
 import { useEffect } from 'react';
 import { api, beiAbmeldung, type Anmeldestand } from './api.ts';
 import { Ladezustand, MeldungBereich, useLaden } from './bausteine.tsx';
+import { Glocke } from './Glocke.tsx';
 import { Link, usePfad } from './router.tsx';
 import { Anmelden } from './seiten/Anmelden.tsx';
 import { AusloeserSeite } from './seiten/Ausloeser.tsx';
@@ -55,6 +56,7 @@ function Rahmen({ name }: { name: string }) {
           </span>
           Follow
         </Link>
+        <Glocke />
         <Link href="/konto" className="avatar" aria-label="Konto" aria-current={pfad === '/konto' ? 'page' : undefined}>
           {name.charAt(0).toUpperCase()}
         </Link>

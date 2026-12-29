@@ -82,6 +82,7 @@ describe('SQLite', () => {
     expect(db.prepare('SELECT name FROM follow_migration').all()).toEqual([
       { name: '001_start' },
       { name: '002_fristen' },
+      { name: '003_benachrichtigungen' },
     ]);
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
   });
@@ -92,7 +93,7 @@ describe('SQLite', () => {
     await erste.speicher.transaktion((r) => r.gegenstaende.speichere('anna', ding));
     await erste.schliesse();
     const alt = new Database(datei);
-    alt.exec("DROP TABLE fristen; DELETE FROM follow_migration WHERE name <> '001_start'");
+    alt.exec("DROP TABLE fristen; DROP TABLE benachrichtigungen; DELETE FROM follow_migration WHERE name <> '001_start'");
     alt.close();
 
     const { speicher } = await oeffne(datei);

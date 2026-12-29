@@ -666,6 +666,54 @@ dialog::backdrop {
   width: 44px;
   height: 44px;
 }
+.glocke {
+  margin-left: auto;
+}
+.glocke > button {
+  position: relative;
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.punkt {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--karte);
+  border-radius: 50%;
+  background: light-dark(#d32f2f, #ff5a4f);
+}
+/* Hängt an der Leiste, damit es auf dem Handy die volle Breite hat */
+.glocke > section {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(100%, 24rem);
+  max-height: min(70dvh, 32rem);
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--linie);
+  border-radius: var(--rund);
+  background: var(--karte);
+  box-shadow: 0 8px 30px #0a122233;
+}
+.glocke section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.glocke li:not(.ungelesen) {
+  color: var(--leise);
+}
+.glocke .ungelesen > :first-child {
+  font-weight: 600;
+}
 .leiste {
   position: fixed;
   z-index: 1;

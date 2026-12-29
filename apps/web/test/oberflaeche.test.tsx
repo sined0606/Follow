@@ -17,6 +17,7 @@ beforeEach(() => {
   routen = {
     'GET /anmeldung': () => [200, { angemeldet: true, eingerichtet: true, email: 'a@x.org', sso: null }],
     'GET /hinweise': () => [200, []],
+    'GET /benachrichtigungen': () => [200, []],
   };
   vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
     const name = `${init.method ?? 'GET'} ${url.replace('/api', '')}`;
@@ -387,6 +388,90 @@ describe('Warnungen', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Imprägnieren/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Warnung löschen' }));
     await waitFor(() => expect(anfragen).toContain('DELETE /fristen/f1'));
+  });
+});
+
+describe('Glocke', () => {
+  const NACHRICHT = {
+    id: 'b1', gegenstandId: 'g1', gegenstandName: 'Klettergurt', titel: 'Lebensdauer', art: 'alter', zustand: 'faellig',
+    faelligAm: '2026-05-20', nochNutzungen: null, entstandenAm: '2026-05-20T08:00:00.000Z', gelesen: false,
+  };
+  const BALD = {
+    ...NACHRICHT, id: 'b2', gegenstandName: 'Regenjacke', titel: 'Imprägnieren', art: 'wartung', zustand: 'bald',
+    faelligAm: null, nochNutzungen: 4,
+  };
+  let gelesen: string[];
+  const starte = (...liste: (Omit<typeof NACHRICHT, 'gegenstandId' | 'faelligAm' | 'nochNutzungen'> & object)[]) => {
+    gelesen = [];
+    routen['GET /gegenstaende'] = () => [200, [details(1)]];
+    routen['GET /gegenstaende/g1'] = () => [200, details(1)];
+    routen['GET /ausloeser'] = () => [200, []];
+    routen['GET /benachrichtigungen'] = () => [200, liste.map((b) => ({ ...b, gelesen: b.gelesen || gelesen.includes(b.id) }))];
+    routen['POST /benachrichtigungen/gelesen'] = (body) => {
+      gelesen.push(...(body as { ids: string[] }).ids);
+      return [204];
+    };
+    render(<App />);
+  };
+  const punkt = () => document.querySelector('.glocke .punkt');
+
+  test('roter Punkt nur bei Ungelesenem, Öffnen allein liest nichts', async () => {
+    starte(NACHRICHT, { ...BALD, gelesen: true });
+    const glocke = await screen.findByRole('button', { name: 'Benachrichtigungen, 1 ungelesen' });
+    expect(punkt()).toBeTruthy();
+    await userEvent.click(glocke);
+    const liste = screen.getByRole('region', { name: 'Benachrichtigungen' });
+    expect(within(liste).getByText('Klettergurt: Zu alt')).toBeTruthy();
+    expect(within(liste).getByText(/Lebensdauer · fällig am 20\.05\.2026/)).toBeTruthy();
+    expect(within(liste).getByText('Regenjacke: Bald zu warten')).toBeTruthy();
+    expect(within(liste).getByText(/Imprägnieren · noch 4 Nutzungen/)).toBeTruthy();
+    expect(within(liste).queryByRole('button', { name: /lösch/i })).toBeNull();
+    expect(gelesen).toEqual([]);
+    expect(punkt()).toBeTruthy();
+  });
+
+  test('einzeln und alle als gelesen bestätigen, die Einträge bleiben', async () => {
+    starte(NACHRICHT, BALD, { ...NACHRICHT, id: 'b3', gegenstandName: 'Seil' });
+    await userEvent.click(await screen.findByRole('button', { name: /3 ungelesen/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Klettergurt: als gelesen bestätigen' }));
+    expect(await screen.findByRole('button', { name: /2 ungelesen/ })).toBeTruthy();
+    expect(gelesen).toEqual(['b1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Alle gelesen' }));
+    expect(await screen.findByRole('button', { name: 'Benachrichtigungen' })).toBeTruthy();
+    expect(gelesen).toEqual(['b1', 'b2', 'b3']);
+    expect(punkt()).toBeNull();
+    expect(screen.getByText('Klettergurt: Zu alt')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alle gelesen' })).toBeNull();
+  });
+
+  test('Antippen öffnet den Gegenstand, bestätigt und schließt die Liste', async () => {
+    starte(NACHRICHT);
+    await userEvent.click(await screen.findByRole('button', { name: /1 ungelesen/ }));
+    await userEvent.click(screen.getByRole('link', { name: /Klettergurt: Zu alt/ }));
+    expect(location.pathname).toBe('/gegenstand/g1');
+    await waitFor(() => expect(gelesen).toEqual(['b1']));
+    expect(screen.queryByRole('region', { name: 'Benachrichtigungen' })).toBeNull();
+    await waitFor(() => expect(punkt()).toBeNull());
+  });
+
+  test('Einträge zu gelöschten Gegenständen bleiben, ohne Link', async () => {
+    starte({ ...NACHRICHT, ...{ gegenstandId: null } });
+    await userEvent.click(await screen.findByRole('button', { name: /1 ungelesen/ }));
+    expect(screen.getByText('Klettergurt: Zu alt')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Klettergurt/ })).toBeNull();
+  });
+
+  test('schließt mit Escape und beim Tippen daneben, leer steht es da', async () => {
+    starte();
+    const glocke = await screen.findByRole('button', { name: 'Benachrichtigungen' });
+    const offen = () => screen.queryByText('Noch keine Benachrichtigungen');
+    await userEvent.click(glocke);
+    expect(offen()).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    expect(offen()).toBeNull();
+    await userEvent.click(glocke);
+    await userEvent.click(await screen.findByText('Wanderschuhe'));
+    expect(offen()).toBeNull();
   });
 });
 

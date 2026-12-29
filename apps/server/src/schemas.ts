@@ -49,6 +49,8 @@ export const fristDaten = z.strictObject({
 });
 export const erledigtDaten = z.strictObject({ datum, betragCent: cent.nullable() });
 
+export const gelesenDaten = z.strictObject({ ids: z.array(z.string()) });
+
 export const nutzungDaten = z.strictObject({ datum });
 export const umbuchung = z.strictObject({ gegenstandId: z.string() });
 export const ausleiheDaten = z.strictObject({ anWen: z.string(), von: datum });

@@ -5,7 +5,7 @@ const KOPF = `id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL`;
 const verweis = (spalte: string, ziel: string) =>
   `FOREIGN KEY (user_id, ${spalte}) REFERENCES ${ziel} (user_id, id)`;
 // SQLite verlangt alle Spalten vor den Tabellenregeln.
-const tabelle = (name: string, spalten: string[], regeln: string[] = []) =>
+export const tabelle = (name: string, spalten: string[], regeln: string[] = []) =>
   `CREATE TABLE ${name} (${[KOPF, ...spalten, 'UNIQUE (user_id, id)', ...regeln].join(', ')}) STRICT`;
 export const amGegenstand = (name: string, spalten: string[], regeln: string[] = []) =>
   tabelle(

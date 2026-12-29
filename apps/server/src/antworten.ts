@@ -2,6 +2,7 @@ import type {
   AusloeserMitGegenstaenden,
   Ausleihe,
   Ausloeser,
+  Benachrichtigung,
   Dokument,
   EingetrageneNutzung,
   Frist,
@@ -75,6 +76,19 @@ export const hinweisAntwort = (h: Hinweis) => ({
   zustand: h.zustand,
   faelligAm: h.faelligAm,
   nochNutzungen: h.nochNutzungen,
+});
+
+export const benachrichtigungAntwort = (b: Benachrichtigung) => ({
+  id: b.id,
+  gegenstandId: b.gegenstandId,
+  gegenstandName: b.gegenstandName,
+  titel: b.titel,
+  art: b.art,
+  zustand: b.zustand,
+  faelligAm: b.faelligAm,
+  nochNutzungen: b.nochNutzungen,
+  entstandenAm: b.entstandenAm,
+  gelesen: b.gelesenAm !== null,
 });
 
 export const ausleiheAntwort = (a: Ausleihe) => ({

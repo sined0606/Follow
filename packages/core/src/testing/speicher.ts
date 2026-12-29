@@ -60,6 +60,7 @@ export function speicherImArbeitsspeicher(): Speicher {
         ? schluessel('hand', n.gegenstandId, n.datum)
         : schluessel('ausloesung', n.ausloesungId, n.zuordnungId),
     ),
+    benachrichtigungen: new Tabelle<Satz<'benachrichtigungen'>>((b) => schluessel(b.kennung, b.zustand)),
     ausloeser: new Tabelle<Satz<'ausloeser'>>(),
     zuordnungen: new Tabelle<Satz<'zuordnungen'>>(),
     verknuepfungen: new Tabelle<Satz<'verknuepfungen'>>((v) => schluessel(v.quelle, v.signal)),
@@ -104,6 +105,7 @@ export function speicherImArbeitsspeicher(): Speicher {
       fuerAusloesung: async (userId, ausloesungId) =>
         t.nutzungen.suche(userId, (n) => n.ausloesungId === ausloesungId),
     },
+    benachrichtigungen: ablage(t.benachrichtigungen),
     ausloeser: ablage(t.ausloeser),
     zuordnungen: {
       ...ablage(t.zuordnungen),
