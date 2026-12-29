@@ -1,4 +1,4 @@
-import { EINHEITEN, FRISTARTEN, type Anteil, type Benachrichtigung, type FristDaten, type Hinweis } from './api.ts';
+import { EINHEITEN, FRISTARTEN, type Anteil, type Benachrichtigung, type FristDaten } from './api.ts';
 
 const EURO = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -37,9 +37,6 @@ export const centAlsEingabe = (cent: number | null): string =>
 
 export const tageText = (anzahl: number): string => (anzahl === 1 ? '1 Tag' : `${String(anzahl)} Tage`);
 
-/** Nach „in“ und „seit“ */
-const tagenText = (anzahl: number): string => (anzahl === 1 ? '1 Tag' : `${String(anzahl)} Tagen`);
-
 const nutzungenText = (anzahl: number): string => `${String(anzahl)} ${anzahl === 1 ? 'Nutzung' : 'Nutzungen'}`;
 
 /** z. B. „nach 10 Jahren“ oder „alle 6 Monate oder 50 Nutzungen“ */
@@ -55,26 +52,7 @@ export function intervallText({ art, dauer, einheit, nutzungen }: FristDaten): s
 }
 const dativ = (mehrzahl: string): string => `${mehrzahl}n`;
 
-/** z. B. „Zu alt seit 3 Tagen“ oder „Bald: in 12 Tagen“ */
-export function hinweisText({ art, zustand, faelligAm, nochNutzungen }: Hinweis): string {
-  const abstand = faelligAm === null ? null : Math.round((Date.parse(faelligAm) - Date.parse(heute())) / 86_400_000);
-  if (zustand === 'faellig') {
-    const seit =
-      faelligAm === null || abstand === null || abstand === 0
-        ? 'heute'
-        : abstand < -60
-          ? datumText(faelligAm)
-          : tagenText(-abstand);
-    return `${FRISTARTEN[art]} seit ${seit}`;
-  }
-  const rest = [
-    abstand !== null && `in ${tagenText(abstand)}`,
-    nochNutzungen !== null && `noch ${nutzungenText(nochNutzungen)}`,
-  ].filter(Boolean);
-  return `Bald: ${rest.join(' oder ')}`;
-}
-
-/** Ohne „heute“ und „seit“, denn der Eintrag bleibt für immer stehen. */
+/** Mit festen Daten statt „seit 3 Tagen“, denn der Eintrag bleibt für immer stehen. */
 export function benachrichtigungText(b: Benachrichtigung): { was: string; wann: string } {
   const art = FRISTARTEN[b.art];
   const teile = [

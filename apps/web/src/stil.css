@@ -364,9 +364,6 @@ button:disabled {
 .filter .auswahl:first-child button {
   flex: 1;
 }
-.karte + .filter {
-  margin-top: 1rem;
-}
 .liste,
 .eintraege {
   list-style: none;

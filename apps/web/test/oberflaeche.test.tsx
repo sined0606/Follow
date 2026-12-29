@@ -243,13 +243,10 @@ describe('Detailseite', () => {
   });
 });
 
-/** Kalendertag, der so viele Tage von heute entfernt ist. */
-const inTagen = (tage: number) => new Date(Date.parse(heute()) + tage * 86_400_000).toISOString().slice(0, 10);
-
 describe('Warnungen', () => {
   const HINWEIS = {
     kennung: 'k1', gegenstandId: 'g1', gegenstandName: 'Wanderschuhe', titel: 'Lebensdauer',
-    art: 'alter', zustand: 'faellig', faelligAm: inTagen(-3), nochNutzungen: null,
+    art: 'alter', zustand: 'faellig', faelligAm: '2026-05-20', nochNutzungen: null,
   };
   const FRIST = {
     id: 'f1', gegenstandId: 'g1', titel: 'Imprägnieren', art: 'wartung', dauer: 6, einheit: 'monate', nutzungen: 50,
@@ -262,38 +259,18 @@ describe('Warnungen', () => {
     await screen.findByText('Warnungen');
   };
 
-  test.each<[string, object]>([
-    ['Zu alt seit 3 Tagen', {}],
-    ['Zu alt seit 60 Tagen', { faelligAm: inTagen(-60) }],
-    ['Zu alt seit 20.05.2016', { faelligAm: '2016-05-20' }],
-    ['Zu alt seit heute', { faelligAm: heute() }],
-    ['Zu warten seit 1 Tag', { art: 'wartung', faelligAm: inTagen(-1) }],
-    ['Bald: in 12 Tagen', { zustand: 'bald', faelligAm: inTagen(12) }],
-    ['Bald: noch 4 Nutzungen', { zustand: 'bald', faelligAm: null, nochNutzungen: 4 }],
-    ['Bald: in 200 Tagen oder noch 1 Nutzung', { zustand: 'bald', faelligAm: inTagen(200), nochNutzungen: 1 }],
-  ])('Übersicht nennt „%s“', async (text, teil) => {
-    routen['GET /gegenstaende'] = () => [200, [details(1)]];
-    routen['GET /ausloeser'] = () => [200, []];
-    routen['GET /hinweise'] = () => [200, [{ ...HINWEIS, ...teil }]];
-    render(<App />);
-    const karte = (await screen.findByRole('heading', { name: 'Fällig' })).closest('section') as HTMLElement;
-    expect(within(karte).getByText(text)).toBeTruthy();
-    await userEvent.click(within(karte).getByRole('link', { name: /Wanderschuhe.*Lebensdauer/ }));
-    expect(location.pathname).toBe('/gegenstand/g1');
-  });
-
-  test('die Liste markiert Fälliges, die Karte fehlt ohne Hinweise', async () => {
+  test('die Liste markiert Fälliges, ohne eigene Karte auf der Startseite', async () => {
     routen['GET /gegenstaende'] = () => [200, [details(1), details(1, { gegenstand: { ...SCHUHE, id: 'g2', name: 'Seil' } })]];
     routen['GET /ausloeser'] = () => [200, []];
     routen['GET /hinweise'] = () => [200, [HINWEIS, { ...HINWEIS, kennung: 'k2', gegenstandId: 'g2', zustand: 'bald' }]];
     render(<App />);
     expect(await screen.findAllByText('Zu alt')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Fällig' })).toBeNull();
     cleanup();
     routen['GET /hinweise'] = () => [200, []];
     render(<App />);
     await screen.findByText('Seil');
     expect(screen.queryByText('Zu alt')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Fällig' })).toBeNull();
   });
 
   test('Lebensdauer eintragen: zählt ab Kaufdatum, ohne „Zuletzt erledigt“', async () => {
