@@ -15,6 +15,10 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/gesund/],
         cleanupOutdatedCaches: true,
+        // Setzt autoUpdate mit „script-defer“ nicht selbst. Ohne beides bleibt die alte App,
+        // bis alle ihre Fenster geschlossen sind.
+        skipWaiting: true,
+        clientsClaim: true,
       },
       manifest: {
         id: '/',
