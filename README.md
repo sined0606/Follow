@@ -108,7 +108,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Das Beispiel nimmt immer die neueste Version. Eine feste stellst du in `.env` ein, z. B. `FOLLOW_IMAGE=ghcr.io/sined0606/follow:0.1.0`.
+Das Beispiel nimmt immer die neueste Version. Eine feste stellst du in `.env` ein, z. B. `FOLLOW_IMAGE=ghcr.io/sined0606/follow:0.2.0`.
 
 Neue Versionen passen die Datenbank beim Start an. Zurück zu einer älteren Version geht nur mit einem Backup.
 
